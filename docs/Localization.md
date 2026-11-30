@@ -25,6 +25,8 @@
 `README.md`、`docs/`、`apps/website/` 中的手写中文无法由词典完整复现。翻译范围由 `zh-dict/skip-files.txt` 等规则控制；合并时逐项保留中文内容，并迁入上游新增的有效事实，不用整目录恢复代替审阅。
 代码中的词典替换仍需结合 diff、`check:copy` 和测试验证。
 
+AI 助手的输出中文属于源码里的手写约定，不在词典范围内：提示词（`packages/core/src/ai/capabilities.ts`）与解析正则（`packages/core/src/ai/report.ts`）必须成对保留，清单见 [01 中文翻译维护清单](local-customizations/01-localization.md) 的合并恢复步骤。
+
 ## 独立翻译脚本
 
 ```bash

@@ -100,7 +100,7 @@ describe('single-file review and explanation', () => {
     expect(prompt).toContain('Where: the working copy, staged.');
     expect(prompt).toContain('Other files in the same change (their diffs are NOT shown): src/other.ts, README.md.');
     expect(prompt).not.toContain('src/app.ts, src/other.ts');
-    expect(prompt).toContain('**Findings**');
+    expect(prompt).toContain('**发现**');
     expect(prompt).toContain('General review conventions:\nFlag any raw SQL.');
     expect(prompt).toContain('Project review conventions (they win over the general ones on conflict):\nPrefer early returns.');
     expect(prompt.indexOf('General review conventions')).toBeLessThan(prompt.indexOf('Project review conventions'));
@@ -123,8 +123,8 @@ describe('single-file review and explanation', () => {
     const prompt = userPrompt(captured!);
     expect(prompt).toContain('Where: commit abcdef12 ("fix: keep the summary").');
     expect(prompt).toContain('This is the only file in the change.');
-    expect(prompt).toContain('**What it does**');
-    expect(prompt).toContain('**Worth checking**');
+    expect(prompt).toContain('**功能简介**');
+    expect(prompt).toContain('**值得检查**');
     expect(prompt.endsWith('diff body')).toBe(true);
     expect(captured!.maxTokens).toBe(4096);
   });
@@ -154,7 +154,7 @@ describe('commit review and explanation', () => {
     const prompt = userPrompt(captured!);
     expect(prompt).toMatch(/^Review this commit\./);
     expect(prompt).toContain('Commit abcdef12 ("feat: add retries"). 2 files changed: a.ts, b.ts.');
-    expect(prompt).toContain('**Verdict**');
+    expect(prompt).toContain('**结论**');
     expect(prompt).toContain('General review conventions:\nFlag any raw SQL.');
     expect(prompt.endsWith('diff body')).toBe(true);
     expect(captured!.maxTokens).toBe(4096);
@@ -170,7 +170,7 @@ describe('commit review and explanation', () => {
     expect(prompt).toMatch(/^Explain this commit\./);
     expect(prompt).toContain('35 files changed:');
     expect(prompt).toContain('f29.ts and 5 more');
-    expect(prompt).toContain('**What it does**');
+    expect(prompt).toContain('**功能简介**');
     expect(prompt.endsWith('diff body')).toBe(true);
   });
 });
