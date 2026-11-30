@@ -1136,7 +1136,7 @@ mod tests {
         assert_eq!(warning.output, "installing");
         assert_eq!(
             warning.message,
-            "The post-merge hook did not finish within 3 seconds. AngKorGit could not confirm that all hook processes exited."
+            "post-merge 钩子未在 3 秒内结束。AngKorGit 无法确认所有钩子进程已退出。"
         );
     }
 

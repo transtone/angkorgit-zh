@@ -5480,7 +5480,7 @@ fn failing_pre_commit_hook_blocks_the_commit_and_returns_its_output() {
     let err = core::commit(repo.path(), "second", false).unwrap_err();
     let (code, message, detail) = hook_failure(err);
     assert_eq!(code, "hook_failed");
-    assert_eq!(message, "The pre-commit hook failed (exit code 3).");
+    assert_eq!(message, "pre-commit 钩子失败（退出码 3）。");
     assert!(detail.contains("lint: a.txt is not formatted"), "{detail}");
     assert!(detail.contains("second line"), "{detail}");
     assert_eq!(head_commit(&repo).0, base);
@@ -5562,7 +5562,7 @@ fn failing_commit_msg_hook_blocks_the_commit() {
     let err = core::commit(repo.path(), "no type here", false).unwrap_err();
     let (code, message, detail) = hook_failure(err);
     assert_eq!(code, "hook_failed");
-    assert_eq!(message, "The commit-msg hook failed (exit code 1).");
+    assert_eq!(message, "commit-msg 钩子失败（退出码 1）。");
     assert!(
         detail.contains("subject must start with a type"),
         "{detail}"
@@ -5621,7 +5621,7 @@ fn amend_runs_the_commit_hooks() {
     let err = core::amend(repo.path(), None, false).unwrap_err();
     let (code, message, detail) = hook_failure(err);
     assert_eq!(code, "hook_failed");
-    assert_eq!(message, "The pre-commit hook failed (exit code 1).");
+    assert_eq!(message, "pre-commit 钩子失败（退出码 1）。");
     assert!(detail.contains("tests failed"), "{detail}");
     assert_eq!(head_commit(&repo).0, first);
 
@@ -5862,7 +5862,7 @@ fn failing_pre_push_hook_sends_nothing_and_returns_its_output() {
     let err = core::push(local.path(), "origin", None, false, false, true, false).unwrap_err();
     let (code, message, detail) = hook_failure(err);
     assert_eq!(code, "hook_failed");
-    assert_eq!(message, "The pre-push hook failed (exit code 1).");
+    assert_eq!(message, "pre-push 钩子失败（退出码 1）。");
     assert!(detail.contains("push blocked: tests failed"), "{detail}");
     assert_eq!(ref_at(&origin, "refs/heads/master"), Some(first.clone()));
     let bare = git2::Repository::open(&origin).unwrap();
@@ -7575,10 +7575,7 @@ fn a_failing_post_hook_is_a_warning_and_the_operation_stands() {
     let warning = &switched.warnings[0];
     assert_eq!(warning.hook, "post-checkout");
     assert_eq!(warning.status, Some(3));
-    assert_eq!(
-        warning.message,
-        "The post-checkout hook failed (exit code 3)."
-    );
+    assert_eq!(warning.message, "post-checkout 钩子失败（退出码 3）。");
     assert_eq!(warning.output, "checked out");
 
     let merged = core::post_hooks::merge(repo.path(), "master", false, false).unwrap();

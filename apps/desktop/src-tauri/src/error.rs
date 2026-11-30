@@ -14,18 +14,18 @@ pub enum AppError {
     Busy { hook: Option<String>, repo: String },
     #[error("操作将产生冲突：{0}")]
     Conflict(String),
-    #[error("The {hook} hook failed (exit code {status}).")]
+    #[error("{hook} 钩子失败（退出码 {status}）。")]
     Hook {
         hook: String,
         status: i32,
         output: String,
     },
     #[error(
-        "The {hook} hook did not finish within {seconds} seconds{}",
+        "{hook} 钩子未在 {seconds} 秒内结束{}",
         if *.exit_unconfirmed {
-            ". AngKorGit could not confirm that all hook processes exited."
+            "。AngKorGit 无法确认所有钩子进程已退出。"
         } else {
-            " and was stopped."
+            "，已停止。"
         }
     )]
     HookTimeout {
@@ -241,10 +241,7 @@ mod tests {
         };
         let payload = serde_json::to_value(&error).unwrap();
         assert_eq!(payload["code"], "hook_failed");
-        assert_eq!(
-            payload["message"],
-            "The pre-commit hook failed (exit code 3)."
-        );
+        assert_eq!(payload["message"], "pre-commit 钩子失败（退出码 3）。");
         assert_eq!(payload["detail"], "lint: bad file");
         let plain = serde_json::to_value(AppError::other("boom")).unwrap();
         assert!(plain.get("detail").is_none());
@@ -262,7 +259,7 @@ mod tests {
         assert_eq!(payload["code"], "hook_timeout");
         assert_eq!(
             payload["message"],
-            "The post-merge hook did not finish within 600 seconds. AngKorGit could not confirm that all hook processes exited."
+            "post-merge 钩子未在 600 秒内结束。AngKorGit 无法确认所有钩子进程已退出。"
         );
         assert_eq!(payload["detail"], "installing");
     }

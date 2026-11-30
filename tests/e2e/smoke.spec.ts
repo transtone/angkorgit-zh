@@ -1036,7 +1036,7 @@ test('a failing pre-commit hook shows its output and the commit can skip the hoo
 
   const dialog = page.locator('[data-hook-failed]');
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('The pre-commit hook failed (exit code 1).');
+  await expect(dialog).toContainText('pre-commit 钩子失败（退出码 1）。');
   await expect(dialog).toContainText('未创建任何提交。');
   const output = dialog.locator('[data-hook-output]');
   await expect(output).toContainText("'unusedLane' is assigned a value but never used");
@@ -1093,7 +1093,7 @@ test('a hook that fails after a tab switch stays with its repository and offers 
   await page.keyboard.press('ControlOrMeta+1');
   const dialog = page.locator('[data-hook-failed]');
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('The pre-commit hook failed (exit code 1).');
+  await expect(dialog).toContainText('pre-commit 钩子失败（退出码 1）。');
   await dialog.locator('[data-hook-actions]').getByRole('button', { name: '关闭' }).click();
   await expect(dialog).toBeHidden();
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
@@ -1125,7 +1125,7 @@ test('a commit hook keeps the commit busy and reports its failure while a graph 
   await expect(summary).toHaveCount(0);
   const dialog = page.locator('[data-hook-failed]');
   await expect(dialog).toBeVisible({ timeout: 10_000 });
-  await expect(dialog).toContainText('The pre-commit hook failed (exit code 1).');
+  await expect(dialog).toContainText('pre-commit 钩子失败（退出码 1）。');
   await expect(dialog.locator('[data-hook-output]')).toContainText("'unusedLane' is assigned a value but never used");
   await dialog.locator('[data-hook-actions]').getByRole('button', { name: '关闭' }).click();
   await expect(dialog).toBeHidden();
@@ -1281,20 +1281,20 @@ test('a failing post-checkout hook warns after the checkout and its output opens
 
   await page.getByTitle('develop — 点击筛选提交图，双击检出').dblclick();
   await expect(page.getByText(/检出 .+ 已完成/)).toBeVisible();
-  const warning = page.locator('[data-sonner-toast]', { hasText: 'The post-checkout hook failed (exit code 1).' });
+  const warning = page.locator('[data-sonner-toast]', { hasText: 'post-checkout 钩子失败（退出码 1）。' });
   await expect(warning).toBeVisible();
-  await expect(warning).toContainText('Nothing was undone in angkorgit.');
-  await warning.getByRole('button', { name: 'Show output' }).click();
+  await expect(warning).toContainText('angkorgit 中未撤销任何更改。');
+  await warning.getByRole('button', { name: '查看输出' }).click();
 
   const dialog = page.locator('[data-hook-warning="post-checkout"]');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: 'The post-checkout hook failed' })).toBeVisible();
-  await expect(dialog).toContainText('Nothing was undone in angkorgit: git ignores the exit code of this hook.');
+  await expect(dialog.getByRole('heading', { name: 'post-checkout 钩子失败' })).toBeVisible();
+  await expect(dialog).toContainText('angkorgit 中未撤销任何更改：Git 忽略该钩子的退出码。');
   const output = dialog.locator('[data-hook-output]');
   await expect(output).toContainText('npm ERR! network request to registry.npmjs.org failed');
   expect(await output.textContent()).not.toContain('\u001b');
-  await expect(dialog.locator('[data-hook-actions]').getByRole('button')).toHaveText(['Copy output', 'Close']);
-  await dialog.locator('[data-hook-actions]').getByRole('button', { name: 'Close' }).click();
+  await expect(dialog.locator('[data-hook-actions]').getByRole('button')).toHaveText(['复制输出', '关闭']);
+  await dialog.locator('[data-hook-actions]').getByRole('button', { name: '关闭', exact: true }).click();
   await expect(dialog).toBeHidden();
 });
 
@@ -1308,19 +1308,19 @@ test('an unconfirmed post-hook timeout exposes details without hook output', asy
       hook: 'post-checkout',
       status: null,
       timedOut: true,
-      message: 'The post-checkout hook did not finish within 600 seconds. AngKorGit could not confirm that all hook processes exited.',
+      message: 'post-checkout 钩子未在 600 秒内结束。AngKorGit 无法确认所有钩子进程已退出。',
       output: '',
     });
   });
 
-  const warning = page.locator('[data-sonner-toast]', { hasText: 'The post-checkout hook timed out' });
-  await expect(warning).toContainText('AngKorGit could not confirm that all hook processes exited.');
-  await expect(warning).not.toContainText('It was stopped.');
-  await warning.getByRole('button', { name: 'Show details' }).click();
+  const warning = page.locator('[data-sonner-toast]', { hasText: 'post-checkout 钩子超时' });
+  await expect(warning).toContainText('AngKorGit 无法确认所有钩子进程已退出。');
+  await expect(warning).not.toContainText('已停止。');
+  await warning.getByRole('button', { name: '查看详情' }).click();
   const dialog = page.locator('[data-hook-warning="post-checkout"]');
-  await expect(dialog).toContainText('AngKorGit could not confirm that all hook processes exited.');
-  await expect(dialog.getByText('The hook printed nothing.')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Copy output' })).toBeDisabled();
+  await expect(dialog).toContainText('AngKorGit 无法确认所有钩子进程已退出。');
+  await expect(dialog.getByText('钩子没有输出内容。')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '复制输出' })).toBeDisabled();
 });
 
 test('a running post-checkout is visible and prevents another checkout in the same repository', async ({ page }) => {
@@ -1334,7 +1334,7 @@ test('a running post-checkout is visible and prevents another checkout in the sa
   await expect(page.getByPlaceholder('搜索提交…')).toBeVisible({ timeout: 10_000 });
 
   await page.getByTitle('develop — 点击筛选提交图，双击检出').dblclick();
-  const running = page.getByText('Running post-checkout…', { exact: true });
+  const running = page.getByText('正在运行 post-checkout…', { exact: true });
   await expect(running).toBeVisible();
   const main = page.getByTitle('main — 点击筛选提交图，双击检出');
   await main.dblclick();
@@ -1349,7 +1349,7 @@ test('a running post-checkout is visible and prevents another checkout in the sa
 
   await main.dblclick();
   await expect(running).toBeVisible();
-  await expect(page.getByText('Checkout main done')).toBeVisible();
+  await expect(page.getByText(/检出 .+ 已完成/)).toBeVisible();
   await expect(running).toBeHidden();
 });
 
@@ -1364,7 +1364,7 @@ test('a hook folder inside the worktree offers the without-hooks pulls before an
     useSettings.getState().addRepoGroup('Husky', 0, paths);
   });
   await page.locator('[data-group-header]', { hasText: 'Husky' }).click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Pull all without hooks', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '全部拉取（不运行钩子）', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.getByText('angkorgit', { exact: true }).first().click();
@@ -1403,11 +1403,11 @@ test('Pull without hooks goes through the conflict check first and still skips t
   await page.getByRole('button', { name: '拉取选项' }).click();
   await page.getByRole('menuitem', { name: '跳过钩子拉取' }).click();
   const check = page.locator('[data-pull-check="conflicts"]');
-  await expect(check.getByText('This pull will conflict')).toBeVisible();
-  await check.getByRole('button', { name: 'Pull and resolve' }).click();
+  await expect(check.getByText('此次拉取将产生冲突')).toBeVisible();
+  await check.getByRole('button', { name: '拉取并解决冲突' }).click();
   await expect(page.getByText('已将 main 快进到 origin/main（演示）')).toBeVisible();
   await page.waitForTimeout(1000);
-  expect(await page.getByText('The post-merge hook failed (exit code 1).').count()).toBe(0);
+  expect(await page.getByText('post-merge 钩子失败（退出码 1）。').count()).toBe(0);
 });
 
 test('a bulk discard that fails for one file says so and does not claim success', async ({ page }) => {
@@ -1419,9 +1419,9 @@ test('a bulk discard that fails for one file says so and does not claim success'
   await page.getByText('ipc.ts', { exact: true }).first().click();
   await page.getByText('Architecture.md', { exact: true }).first().click({ modifiers: ['Shift'] });
   await page.getByText('palette-seed.sql', { exact: true }).first().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: /丢弃更改/ }).click();
+  await page.getByRole('menuitem', { name: /个文件的更改/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: '丢弃', exact: true }).click();
-  await expect(page.getByText('1 of 3 files could not be discarded: src/data/palette-seed.sql')).toBeVisible();
+  await expect(page.getByText('1 / 3 个文件无法丢弃：src/data/palette-seed.sql')).toBeVisible();
   await expect(page.getByText('Permission denied (os error 13)')).toBeVisible();
   await page.waitForTimeout(1000);
   expect(await page.locator('[data-sonner-toast]', { hasText: 'Discarded 3 changes' }).count()).toBe(0);
@@ -1434,14 +1434,14 @@ test('discarding every staged change names the file that failed and does not cla
   await expect(page.getByPlaceholder('搜索提交…')).toBeVisible({ timeout: 10_000 });
 
   const stagedCount = demoStatus.files.filter((file) => file.staged).length;
-  await page.getByRole('button', { name: 'Discard all staged changes' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Discard all' }).click();
+  await page.getByRole('button', { name: '全部丢弃已暂存的更改' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '全部丢弃', exact: true }).click();
   await expect(
-    page.getByText(`1 of ${stagedCount} staged files could not be discarded: src/old-layout.tsx`),
+    page.getByText(`1 / ${stagedCount} 个已暂存文件无法丢弃：src/old-layout.tsx`),
   ).toBeVisible();
   await expect(page.getByText('Permission denied (os error 13)')).toBeVisible();
   await page.waitForTimeout(1000);
-  expect(await page.locator('[data-sonner-toast]', { hasText: /^Discarded/ }).count()).toBe(0);
+  expect(await page.locator('[data-sonner-toast]', { hasText: /^已丢弃/ }).count()).toBe(0);
 });
 
 test('discarding several files at once runs post-checkout once', async ({ page }) => {
@@ -1454,11 +1454,11 @@ test('discarding several files at once runs post-checkout once', async ({ page }
   await page.getByText('Architecture.md', { exact: true }).first().click({ modifiers: ['Shift'] });
   await expect(page.locator('[data-selected-file-row]')).toHaveCount(3);
   await page.getByText('palette-seed.sql', { exact: true }).first().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: /丢弃更改/ }).click();
+  await page.getByRole('menuitem', { name: /个文件的更改/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: '丢弃', exact: true }).click();
-  await expect(page.getByText('The post-checkout hook failed (exit code 1).')).toHaveCount(1);
+  await expect(page.getByText('post-checkout 钩子失败（退出码 1）。')).toHaveCount(1);
   await page.waitForTimeout(1000);
-  await expect(page.getByText('The post-checkout hook failed (exit code 1).')).toHaveCount(1);
+  await expect(page.getByText('post-checkout 钩子失败（退出码 1）。')).toHaveCount(1);
 });
 
 test('Pull without hooks skips the post-merge hook that a plain pull runs', async ({ page }) => {
@@ -1471,10 +1471,10 @@ test('Pull without hooks skips the post-merge hook that a plain pull runs', asyn
   await page.getByRole('menuitem', { name: '跳过钩子拉取' }).click();
   await expect(page.getByText('已将 main 快进到 origin/main（演示）')).toBeVisible();
   await page.waitForTimeout(1000);
-  expect(await page.getByText('The post-merge hook failed (exit code 1).').count()).toBe(0);
+  expect(await page.getByText('post-merge 钩子失败（退出码 1）。').count()).toBe(0);
 
-  await page.getByRole('button', { name: /^Pull/ }).first().click();
-  await expect(page.getByText('The post-merge hook failed (exit code 1).')).toBeVisible();
+  await page.getByRole('button', { name: /^拉取/ }).first().click();
+  await expect(page.getByText('post-merge 钩子失败（退出码 1）。')).toBeVisible();
 });
 
 test('a submodule left at an older commit offers Update submodule instead of Discard', async ({ page }) => {
@@ -3972,26 +3972,26 @@ test('a failing post-merge hook warns on its group pull row and Pull all without
   });
   const header = page.locator('[data-group-header]', { hasText: 'Services' });
   await header.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Pull all (fast-forward only)', exact: true }).click();
+  await page.getByRole('menuitem', { name: '全部拉取（仅限快进）', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeEnabled({ timeout: 10_000 });
-  await expect(dialog.getByRole('status')).toContainText('2 updated');
-  await expect(dialog.getByRole('status')).toContainText('2 hook warnings');
+  await expect(dialog.getByRole('button', { name: '完成', exact: true })).toBeEnabled({ timeout: 10_000 });
+  await expect(dialog.getByRole('status')).toContainText('2 个已更新');
+  await expect(dialog.getByRole('status')).toContainText('2 个钩子警告');
   const warning = dialog.locator('[data-group-hook-warning="post-merge"]').first();
-  await expect(warning).toContainText('The post-merge hook failed (exit code 1). Git ignores its exit code, so the pull stands.');
+  await expect(warning).toContainText('post-merge 钩子失败（退出码 1）。Git 忽略其退出码，拉取仍然完成。');
   await expect(warning.locator('[data-hook-output]')).toBeHidden();
-  await warning.getByText('Hook output').click();
+  await warning.getByText('钩子输出').click();
   await expect(warning.locator('[data-hook-output]')).toContainText('npm ERR! network request to registry.npmjs.org failed');
-  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await dialog.getByRole('button', { name: '完成', exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await header.click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Pull all without hooks', exact: true }).click();
-  await expect(dialog.getByRole('heading', { name: 'Pull all without hooks (fast-forward only) — Services' })).toBeVisible();
-  await expect(dialog).toContainText('The post-merge hooks do not run.');
-  await expect(dialog.getByRole('button', { name: 'Done', exact: true })).toBeEnabled({ timeout: 10_000 });
-  await expect(dialog.getByRole('status')).toContainText('2 updated');
-  await expect(dialog.getByRole('status')).not.toContainText('hook warning');
+  await page.getByRole('menuitem', { name: '全部拉取（不运行钩子）', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: '全部拉取（不运行钩子）（仅限快进） — Services' })).toBeVisible();
+  await expect(dialog).toContainText('不运行 post-merge 钩子。');
+  await expect(dialog.getByRole('button', { name: '完成', exact: true })).toBeEnabled({ timeout: 10_000 });
+  await expect(dialog.getByRole('status')).toContainText('2 个已更新');
+  await expect(dialog.getByRole('status')).not.toContainText('钩子警告');
   await expect(dialog.locator('[data-group-hook-warning]')).toHaveCount(0);
 });
 
@@ -4012,24 +4012,24 @@ test('group pull waits for the cancellation receipt after the last pull returns'
     ipc.groupUpdate = () => new Promise((resolve) => { tracker.finishPull = () => resolve(result); });
     ipc.groupCancel = () => new Promise((resolve) => {
       tracker.finishCancel = () => resolve([{ path: repo.path, result: { ...result, hookWarnings: [{
-        hook: 'post-merge', status: null, timedOut: true, message: 'Background processes were stopped.', output: '',
+        hook: 'post-merge', status: null, timedOut: true, message: '后台进程已被停止。', output: '',
       }] } }]);
     });
   });
   await page.locator('[data-group-header]', { hasText: 'Services' }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Pull all (fast-forward only)', exact: true }).click();
+  await page.getByRole('menuitem', { name: '全部拉取（仅限快进）', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await page.waitForFunction(() => typeof (window as unknown as { finishPull?: unknown }).finishPull === 'function');
-  await dialog.getByRole('button', { name: 'Cancel run' }).click();
+  await dialog.getByRole('button', { name: '取消本次运行' }).click();
   await page.evaluate(() => (window as unknown as { finishPull: () => void }).finishPull());
   await expect(dialog.getByText('Fast-forwarded main')).toBeVisible();
-  await expect(dialog.getByRole('status')).toContainText('Cancelling…');
-  await expect(dialog.getByRole('button', { name: 'Done' })).toBeDisabled();
+  await expect(dialog.getByRole('status')).toContainText('正在取消…');
+  await expect(dialog.getByRole('button', { name: '完成' })).toBeDisabled();
 
   await page.evaluate(() => (window as unknown as { finishCancel: () => void }).finishCancel());
-  await expect(dialog.getByRole('button', { name: 'Done' })).toBeEnabled();
-  await expect(dialog.getByRole('status')).toContainText('1 hook warning');
-  await expect(dialog.getByText('Background processes were stopped. The pull stands.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '完成' })).toBeEnabled();
+  await expect(dialog.getByRole('status')).toContainText('1 个钩子警告');
+  await expect(dialog.getByText('后台进程已被停止。拉取仍然完成。')).toBeVisible();
 });
 
 test('group pull summary shows moved refs, skips, failures and unchanged repositories', async ({ page }) => {

@@ -176,7 +176,7 @@ fn discard_staged(path: &str, selected: Option<&[String]>) -> AppResult<(Discard
     let repo = super::repo::open(path)?;
     let workdir = repo
         .workdir()
-        .ok_or_else(|| AppError::other("bare repository"))?
+        .ok_or_else(|| AppError::other("裸仓库"))?
         .to_path_buf();
     let lock = IndexLock::acquire(&repo)?;
     let files = staged_targets(&repo, selected)?;

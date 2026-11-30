@@ -681,10 +681,10 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
                 onClick={() =>
                   pullWarning
                     ? setPullCheck({ noVerify: true })
-                    : void run('Pull without hooks', () => ipc.pull(repo.path, remote, undefined, true))
+                    : void run('跳过钩子拉取', () => ipc.pull(repo.path, remote, undefined, true))
                 }
               >
-                Pull without hooks
+                跳过钩子拉取
               </DropdownMenuItem>
             )}
             {remotes.length > 1 && (

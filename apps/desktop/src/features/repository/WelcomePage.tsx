@@ -752,7 +752,7 @@ export function WelcomePage() {
                 disabled={groupMenu.repos.length === 0 || !!busy || !!opening}
                 onClick={() => void updateGroup(groupMenu.group, groupMenu.repos, true, true)}
               >
-                <ShieldOff /> Pull all without hooks
+                <ShieldOff /> 全部拉取（不运行钩子）
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />

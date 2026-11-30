@@ -82,7 +82,7 @@ export function GroupUpdateDialog({ progress, onClose, onCancel }: {
                   <p className="flex items-start gap-1.5">
                     <AlertTriangle className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
                     <span className="break-words">
-                      {warning.message} {warning.status === null ? '拉取仍然完成。' : 'Git 忽略其退出码，拉取仍然完成。'}
+                      {warning.message}{warning.status === null ? '拉取仍然完成。' : 'Git 忽略其退出码，拉取仍然完成。'}
                     </span>
                   </p>
                   {warning.output && (

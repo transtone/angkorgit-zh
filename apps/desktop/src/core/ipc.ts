@@ -208,7 +208,7 @@ function demoPostHookWarning(path: string, hook: string): HookWarningEvent {
     hook,
     status: 1,
     timedOut: false,
-    message: `The ${hook} hook failed (exit code 1).`,
+    message: `${hook} 钩子失败（退出码 1）。`,
     output: (DEMO_POST_HOOK_OUTPUT[hook] ?? []).join('\n'),
   };
 }
@@ -307,7 +307,7 @@ async function demoCommitOutcome(oid: string, noVerify: boolean): Promise<Commit
   if (demoHooks() === 'fail' && !noVerify) {
     const failure: IpcError = {
       code: 'hook_failed',
-      message: 'The pre-commit hook failed (exit code 1).',
+      message: 'pre-commit 钩子失败（退出码 1）。',
       detail: [
         '\u001b[31m✖\u001b[39m eslint --fix:',
         '',

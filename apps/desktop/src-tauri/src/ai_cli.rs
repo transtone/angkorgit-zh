@@ -274,7 +274,7 @@ pub(crate) fn run_tree(
 }
 
 fn timed_out(timeout: Duration) -> AppError {
-    AppError::other(format!("timed out after {}s", timeout.as_secs()))
+    AppError::other(format!("{} 秒后超时", timeout.as_secs()))
 }
 
 #[cfg(unix)]

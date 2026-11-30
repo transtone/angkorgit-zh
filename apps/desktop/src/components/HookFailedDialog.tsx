@@ -52,20 +52,20 @@ function HookOutput({ output }: { output: string }) {
       {output}
     </pre>
   ) : (
-    <p className="text-xs text-muted">The hook printed nothing.</p>
+    <p className="text-xs text-muted">钩子没有输出内容。</p>
   );
 }
 
 function CopyOutputButton({ output }: { output: string }) {
   const copy = () => {
     void navigator.clipboard.writeText(output).then(
-      () => toast.success('Copied the hook output'),
-      () => toast.error('Could not copy the hook output'),
+      () => toast.success('钩子输出已复制'),
+      () => toast.error('无法复制钩子输出'),
     );
   };
   return (
     <Button variant="ghost" onClick={copy} disabled={!output}>
-      <Copy /> Copy output
+      <Copy /> 复制输出
     </Button>
   );
 }
@@ -114,18 +114,18 @@ export function HookWarningDialog({ warning, onClose }: { warning: HookWarningVi
       <DialogContent className="max-w-2xl" data-hook-warning={warning?.hook}>
         <DialogHeader>
           <DialogTitle>
-            The {warning?.hook ?? 'post-checkout'} hook {warning?.timedOut ? 'timed out' : 'failed'}
+            {warning?.hook ?? 'post-checkout'} 钩子{warning?.timedOut ? '超时' : '失败'}
           </DialogTitle>
           <DialogDescription>
-            {warning?.message} Nothing was undone in {warning?.repoName}
-            {warning?.timedOut ? '.' : ': git ignores the exit code of this hook.'}
+            {warning?.message} {warning?.repoName} 中未撤销任何更改
+            {warning?.timedOut ? '。' : '：Git 忽略该钩子的退出码。'}
           </DialogDescription>
         </DialogHeader>
         <HookOutput output={output} />
         <DialogFooter className="flex-wrap justify-between" data-hook-actions>
           <CopyOutputButton output={output} />
           <Button onClick={onClose} autoFocus>
-            Close
+            关闭
           </Button>
         </DialogFooter>
       </DialogContent>

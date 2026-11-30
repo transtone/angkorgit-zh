@@ -270,24 +270,44 @@ rtk cargo test --locked \
 - `stage` 丢弃改用上游 `IndexLock`，本地 `discard_to_head` 单文件路径废弃（行为由 `restore_from_head`/`remove_staged_addition` 覆盖）。
 - `hooks` 改用上游 `run_tree`，本地 `capture_tree_child` 包装与 `{name} 钩子无法运行` 消息不再使用。
 
-**待恢复的汉化项（本阶段未做）**
+**当时待恢复、本轮已补齐的汉化项**
 
-- `apps/desktop/src/components/hookWarnings.tsx` 的 toast 文案与 `Show output/Show details`。
-- `HookFailedDialog.tsx` 中 `HookWarningDialog` 标题、`CopyOutputButton` 的 `Copy output` 与 `Close`。
-- `error.rs` 的 `Hook`/`HookTimeout` 与 `lib.rs` 钩子相关消息，`ai_cli` 剩余英文提示。
+以下三项在本轮补齐（明细见“本轮补齐的汉化项”）：`hookWarnings.tsx` 的 toast 与操作文案、`HookFailedDialog.tsx` 的 `HookWarningDialog`/`CopyOutputButton`/关闭按钮、`error.rs` 的 `Hook`/`HookTimeout` 消息。`ai_cli` 仍存英文提示，留在后续批次。
+
+**本轮补齐的汉化项**
+
+- `error.rs`：`Hook` → “{hook} 钩子失败（退出码 {status}）。”，`HookTimeout` → “{hook} 钩子未在 {seconds} 秒内结束”加“。AngKorGit 无法确认所有钩子进程已退出。”/“，已停止。”；单测与 `core/hooks.rs`、`git_engine.rs` 断言同步。
+- `hookWarnings.tsx`：toast 标题“{hook} 钩子未运行/超时”、说明“{repo} 中未撤销任何更改。”、操作“查看输出/查看详情”、“正在运行 {hook}…”。
+- `HookFailedDialog.tsx`：`HookWarningDialog` 标题与说明、`CopyOutputButton` 文案与 toast、空输出提示、关闭按钮。
+- `Toolbar.tsx` 拉取菜单“跳过钩子拉取”、`WelcomePage.tsx` 分组菜单“全部拉取（不运行钩子）”、`GroupUpdateDialog.tsx` 钩子警告拼接不再产生“。 ”双分隔。
+- `ipc.ts` 演示模式钩子消息汉化；`localize` 脚本本轮替换 11 处（4 文件），待译清单 1760 条留待后续批次。
 
 **验证**
 
-- `bun run typecheck` 四个工作区均 0 错误。
-- `bun run test` 48 个文件 / 410 项通过。
-- `cargo check` 无错误无警告（清理了合并遗留的重复 `return`）。
+- `bun install --frozen-lockfile` 无变化（596 installs / 733 packages）。
+- `bun run typecheck` 四个工作区 0 错误；`bun run test` 48 文件 / 410 项通过；`bun run build` 四个工作区构建通过。
 - `bun run check:copy` 扫 207 文件无中英混排；`bun run check:dict` 无错误；`bun run test:localize` 55 项通过。
+- `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings` 通过。
+- Playwright 完整界面 182 项：180 通过、1 不稳定（`graphMenuTitles.spec.ts` 首轮失败重试通过）、1 稳定失败（`text selection in a diff survives the right-click copy menu`，`--repeat-each=2` 为 1 通过 1 失败，按不稳定记录，未放宽断言）。
 - 冲突标记检查：除 `apps/desktop/src/core/demo.ts` 与 `tests/unit/conflicts.test.ts` 的演示/夹具文本外无残留。
+
+**风控逐项结论（基线 0.28.0）**
+
+- RC-A01 网站构建遥测：保留，四个 Astro 入口仍显式 `ASTRO_TELEMETRY_DISABLED=1`；上游未改动该依赖或脚本。
+- RC-B01–B06 全部保留：Cravatar 头像、中文版更新端点与公钥（与 `zh-dict/updater-pubkey.txt` 一致）、后台获取与远端 Git、云/本地 AI 与 CLI、托管平台账号、PR 与 AI 审查；未新增限制。
+- RC-C01–C07 未见新增：上游 0.28.0 依赖未变，自有源码无遥测 SDK、崩溃上报、注册/许可证/订阅、强制升级封锁、云端核心前置、完整应用内 PR Review 或插件加载器入口。
+
+**功能清单逐项结论（抽核）**
+
+- 完整保留：严格快进双向菜单与引擎、远端标签状态与来源删除、项目切换快照与过期保护、中文 AI 提示词与报告解析、Cravatar、紧凑样式与局部加载、Bun 工具链与中文发布渠道。
+- 上游已等价实现：`tooltip`/`error` 重试入口（`toastActionError`）、钩子失败与警告弹窗、`IndexLock` 批量丢弃、分组取消。
+- 待恢复：detached HEAD 作为快进来源（见 03）。
 
 **限制与当轮状态**
 
-- 未运行 Playwright e2e、未执行 `cargo test` 与 `cargo clippy`，因此新增 post-hook 用例的运行时行为尚未实跑验证。
-- 合并结果已暂存；未执行合并提交、推送、打标签或发布。
+- `cargo test` 本轮决定未执行：执行 `cargo clean`（23.4 GiB）后，vendored OpenSSL 需可用的 Perl；本机只有 PortableGit 的裁剪版 Perl（缺 `Locale::Maketext::Simple`），`OPENSSL_SRC_PERL` 指过去仍失败。经确认后跳过全套 Rust 测试，下次可以可用 Perl 或恢复构建缓存后补跑。
+- 上述不稳定项保留原断言，未改写为通过。
+- 合并结果已暂存；推送、打标签与发布未执行。
 
 </details>
 
