@@ -129,8 +129,8 @@
 ### 工作流与版本
 
 - `.github/workflows/release-zh.yml` 仅响应推送 `vX.Y.Z` tag。
-- 发布前核对根及桌面 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 与 tag 版本。
-- 核对后运行测试、构建 Windows 安装包、签名及发布更新元数据。
+- 发布前核对根及桌面 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock`、网站回退版本（`apps/website/src/lib/site.ts`）与演示窗口版本号（`AppFrame.astro`）与 tag 版本；`release-zh.yml` 的版本闸门已覆盖这七处，任一不一致会直接失败。
+- 核对后运行测试、构建 Windows 安装包、签名及发布更新元数据。Windows 上 `cargo test` 用 `-j 2`，避开并行链接触发的页面文件不足。
 - 不要恢复普通 push/PR、Release 事件或手动发布触发器。
 - `.github/workflows/ci.yml` 与 `website.yml` 仅 `workflow_dispatch`。
 - 上游同步按本地人工流程执行，不新建独立 upstream-sync 文件或自动同步工作流。

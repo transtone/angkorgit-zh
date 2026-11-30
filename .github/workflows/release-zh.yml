@@ -50,6 +50,9 @@ jobs:
               "tauri.conf.json": (await Bun.file(base + "tauri.conf.json").json()).version,
               "Cargo.toml": Bun.TOML.parse(await Bun.file(base + "Cargo.toml").text()).package.version,
               "Cargo.lock": Bun.TOML.parse(await Bun.file(base + "Cargo.lock").text()).package.find(p => p.name === "angkorgit").version,
+              // 网站回退版本与演示窗口版本号也随发版升级，避免下载页显示旧版本。
+              "apps/website/src/lib/site.ts": (/FALLBACK_VERSION = .(\d+\.\d+\.\d+)./.exec(await Bun.file("apps/website/src/lib/site.ts").text()) ?? [])[1],
+              "apps/website/src/components/mock/AppFrame.astro": (/>v(\d+\.\d+\.\d+)</.exec(await Bun.file("apps/website/src/components/mock/AppFrame.astro").text()) ?? [])[1],
             };
             for (const [file, actual] of Object.entries(versions)) {
               if (actual !== version) throw new Error(`${file} 版本 ${actual} 与 tag ${tag} 不一致，请先合并版本升级。`);
@@ -117,7 +120,7 @@ jobs:
           "OPENSSL_SRC_PERL=$perl" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           (Split-Path $perl) | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - name: Rust 测试
-        run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+        run: cargo test --locked -j 2 --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: 构建安装包（NSIS + MSI，含 updater 签名）
         shell: pwsh
         env:
