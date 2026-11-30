@@ -61,6 +61,33 @@ fn push_stashes(repo: &Repository, walk: &mut git2::Revwalk) -> StashWalk {
     StashWalk { commits, skipped }
 }
 
+/// 并发 fetch 会在引用文件上短暂抢锁（Windows 上尤其明显），此时迭代器会单独报错。
+/// 只重试读不全的情况，避免提交图整条装饰在那一刻消失。
+fn read_references(repo: &Repository) -> Vec<git2::Reference<'_>> {
+    let mut last: Vec<git2::Reference<'_>> = Vec::new();
+    for attempt in 0..8 {
+        let mut refs = Vec::new();
+        let mut failed = false;
+        match repo.references() {
+            Ok(iter) => {
+                for reference in iter {
+                    match reference {
+                        Ok(reference) => refs.push(reference),
+                        Err(_) => failed = true,
+                    }
+                }
+            }
+            Err(_) => failed = true,
+        }
+        if !failed {
+            return refs;
+        }
+        last = refs;
+        std::thread::sleep(std::time::Duration::from_millis(1 + attempt));
+    }
+    last
+}
+
 fn ref_decorations(repo: &Repository) -> HashMap<Oid, Vec<RefInfo>> {
     let mut map: HashMap<Oid, Vec<RefInfo>> = HashMap::new();
     for entry in stash_entries(repo) {
@@ -71,36 +98,34 @@ fn ref_decorations(repo: &Repository) -> HashMap<Oid, Vec<RefInfo>> {
             remote: None,
         });
     }
-    if let Ok(refs) = repo.references() {
-        for reference in refs.flatten() {
-            let name = reference.name().unwrap_or("").to_string();
-            let mut shorthand = reference.shorthand().unwrap_or("").to_string();
-            let remote_tag = super::remote::remote_tag_source(repo, &name);
-            let kind = if let Some((_, tag)) = &remote_tag {
-                shorthand = tag.clone();
-                "remoteTag"
-            } else if name.starts_with("refs/heads/") {
-                "localBranch"
-            } else if name.starts_with("refs/remotes/") {
-                "remoteBranch"
-            } else if name.starts_with("refs/tags/") {
-                "tag"
-            } else {
-                continue;
-            };
-            let target = reference
-                .peel_to_commit()
-                .ok()
-                .map(|c| c.id())
-                .or_else(|| reference.target());
-            if let Some(oid) = target {
-                map.entry(oid).or_default().push(RefInfo {
-                    kind: kind.to_string(),
-                    name,
-                    shorthand,
-                    remote: remote_tag.map(|(remote, _)| remote),
-                });
-            }
+    for reference in read_references(repo) {
+        let name = reference.name().unwrap_or("").to_string();
+        let mut shorthand = reference.shorthand().unwrap_or("").to_string();
+        let remote_tag = super::remote::remote_tag_source(repo, &name);
+        let kind = if let Some((_, tag)) = &remote_tag {
+            shorthand = tag.clone();
+            "remoteTag"
+        } else if name.starts_with("refs/heads/") {
+            "localBranch"
+        } else if name.starts_with("refs/remotes/") {
+            "remoteBranch"
+        } else if name.starts_with("refs/tags/") {
+            "tag"
+        } else {
+            continue;
+        };
+        let target = reference
+            .peel_to_commit()
+            .ok()
+            .map(|c| c.id())
+            .or_else(|| reference.target());
+        if let Some(oid) = target {
+            map.entry(oid).or_default().push(RefInfo {
+                kind: kind.to_string(),
+                name,
+                shorthand,
+                remote: remote_tag.map(|(remote, _)| remote),
+            });
         }
     }
     map
