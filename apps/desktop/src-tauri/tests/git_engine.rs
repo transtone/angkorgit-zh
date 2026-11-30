@@ -1774,7 +1774,7 @@ fn rebase_baseline_write_failures_preserve_conflicts_and_blocked_step_errors() {
                 .to_string();
             assert!(error.contains("later.txt"), "{error}");
             assert!(error.contains("add later"), "{error}");
-            assert!(error.contains("in the way"), "{error}");
+            assert!(error.contains("阻碍了操作"), "{error}");
         }
         assert!(rebase_in_progress(&repo));
         std::fs::remove_dir(repo.dir.join(".git/rebase-merge/angkorgit-submodules")).unwrap();
@@ -7487,7 +7487,7 @@ fn interactive_rebase_and_reword_refuse_a_staged_pointer_for_an_ignored_submodul
         .err()
         .expect("reword must refuse the staged gitlink");
     for refused in [rebase.to_string(), reword.to_string()] {
-        assert!(refused.contains("uncommitted changes"));
+        assert!(refused.contains("工作区有未提交的更改"), "{refused}");
     }
     assert_eq!(rev(local, "HEAD"), head);
     assert_eq!(

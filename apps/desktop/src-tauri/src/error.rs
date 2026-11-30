@@ -217,9 +217,9 @@ mod tests {
         for (hook, message) in [
             (
                 Some("post-checkout".to_string()),
-                "post-checkout is still running in angkorgit",
+                "post-checkout 仍在 angkorgit 中运行",
             ),
-            (None, "Another operation is still running in angkorgit"),
+            (None, "另一个操作 仍在 angkorgit 中运行"),
         ] {
             let error = AppError::Busy {
                 hook,

@@ -305,9 +305,10 @@ rtk cargo test --locked \
 
 **限制与当轮状态**
 
-- `cargo test` 本轮决定未执行：执行 `cargo clean`（23.4 GiB）后，vendored OpenSSL 需可用的 Perl；本机只有 PortableGit 的裁剪版 Perl（缺 `Locale::Maketext::Simple`），`OPENSSL_SRC_PERL` 指过去仍失败。经确认后跳过全套 Rust 测试，下次可以可用 Perl 或恢复构建缓存后补跑。
+- `cargo test` 最终通过：先执行 `cargo clean`（23.4 GiB），vendored OpenSSL 需要完整 Perl，用 `OPENSSL_SRC_PERL=D:\bin\perl\perl\bin\perl.exe` 后编译成功；并行链接撞到 Windows 页面文件不足（os error 1455），改用 `cargo test --locked -j 2` 通过，共 336 项（98 lib + 211 git_engine + 9/10/7/1 其他套件），0 失败。
+- 汉化后同步修正两处 Rust 断言：`error::tests::busy_operations...` 与 `git_engine` 的 `uncommitted changes`、`in the way` 改为中文文案。
 - 上述不稳定项保留原断言，未改写为通过。
-- 合并结果已暂存；推送、打标签与发布未执行。
+- 合并结果与后续汉化提交已入库；推送、打标签与发布未执行。
 
 </details>
 
