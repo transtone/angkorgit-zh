@@ -126,7 +126,7 @@ export function BlameView({
                     type="button"
                     className="flex min-w-0 flex-1 items-center gap-2 text-left font-sans disabled:cursor-default"
                     title={`${hunk.summary}\n${hunk.authorName} · ${formatDate(hunk.time)}`}
-                    aria-label={hunk.committed ? `Open commit ${hunk.shortOid}` : 'Not committed yet'}
+                    aria-label={hunk.committed ? `打开提交 ${hunk.shortOid}` : '尚未提交'}
                     disabled={!hunk.committed}
                     onClick={() => onOpenCommit(hunk.oid)}
                   >
@@ -160,23 +160,23 @@ export function BlameView({
           <DropdownMenuContent align="start" side="bottom">
             <DropdownMenuLabel className="max-w-64 truncate">{menu.hunk.summary}</DropdownMenuLabel>
             <DropdownMenuItem disabled={!menu.hunk.committed} onClick={() => onOpenCommit(menu.hunk.oid)}>
-              <GitCommitHorizontal /> Open commit {menu.hunk.shortOid}
+              <GitCommitHorizontal /> 打开提交 {menu.hunk.shortOid}
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!menu.hunk.committed} onClick={() => onBlameAt(menu.hunk.oid)}>
-              <UserRoundSearch /> Blame at this commit
+              <UserRoundSearch /> 在此提交上溯源
             </DropdownMenuItem>
             <DropdownMenuItem disabled={!menu.hunk.committed} onClick={() => onBlameAt(`${menu.hunk.oid}^`)}>
-              <UserRoundSearch /> Blame before this commit
+              <UserRoundSearch /> 溯源到此提交之前
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={!menu.hunk.committed}
               onClick={() => {
                 void navigator.clipboard.writeText(menu.hunk.oid);
-                toast.success('Hash copied');
+                toast.success('已复制哈希');
               }}
             >
-              <Copy /> Copy hash
+              <Copy /> 将提交 ID 复制到剪贴板
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

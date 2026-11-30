@@ -4,6 +4,7 @@ import { GraphLayout, type GraphRow } from '@angkorgit/core';
 import { ipc } from '@/core/ipc';
 
 const PAGE_SIZE = 200;
+const ROW_HEIGHT = 32;
 
 interface GraphFilters {
   branch: string;
@@ -39,8 +40,15 @@ interface GraphState {
   layout: GraphLayout;
   lastPath: string | null;
   pendingScrollIndex: number | null;
+  scrollTop: number;
+  scrollLeft: number;
 
-  reload: (path: string) => Promise<void>;
+  activate: (path: string) => void;
+  forget: (path: string) => void;
+  setScrollTop: (scrollTop: number) => void;
+  setScrollLeft: (scrollLeft: number) => void;
+
+  reload: (path: string, refreshFind?: boolean) => Promise<void>;
   loadMore: (path: string) => Promise<void>;
   setFilters: (path: string, filters: Partial<GraphFilters>) => void;
   setOnlyMatches: (path: string, on: boolean) => Promise<void>;
@@ -97,7 +105,25 @@ const withActiveMatch = (find: FindState | null, oid: string | null): FindState 
   return index === -1 || index === find.active ? find : { ...find, active: index };
 };
 
+type GraphSnapshot = Pick<GraphState,
+  'commits' | 'rows' | 'maxLane' | 'hasMore' | 'error' | 'filters' | 'find' |
+  'locatedOid' | 'selectedOid' | 'selectedOids' | 'compare' | 'onlyMatches' | 'matchesOnly' |
+  'layout' | 'pendingScrollIndex' | 'scrollTop' | 'scrollLeft'>;
+
+const emptySnapshot = (): GraphSnapshot => ({
+  commits: [], rows: [], maxLane: 0, hasMore: true, error: null,
+  filters: emptyFilters(), find: null, onlyMatches: false, matchesOnly: null, compare: null,
+  locatedOid: null, selectedOid: null,
+  selectedOids: [], layout: new GraphLayout(), pendingScrollIndex: null, scrollTop: 0, scrollLeft: 0,
+});
+
 export const useGraph = create<GraphState>((set, get) => {
+  const snapshots = new Map<string, GraphSnapshot>();
+  const invalidate = () => {
+    requestSeq += 1;
+    findSeq += 1;
+    selectSeq += 1;
+  };
   const appendPage = (page: HistoryPage, layout: GraphLayout) => {
     const { commits, matchesOnly } = get();
     layout.add(layoutInput(page.commits, matchesOnly));
@@ -113,6 +139,7 @@ export const useGraph = create<GraphState>((set, get) => {
   };
 
   const fetchMore = async (path: string, limit: number): Promise<boolean> => {
+    if (get().lastPath !== path) return false;
     const { commits, filters, layout, matchesOnly } = get();
     const seq = ++requestSeq;
     set({ loading: true });
@@ -139,51 +166,43 @@ export const useGraph = create<GraphState>((set, get) => {
   };
 
   return {
-    commits: [],
-    rows: [],
-    maxLane: 0,
-    hasMore: true,
+    ...emptySnapshot(),
     loading: false,
-    error: null,
-    filters: emptyFilters(),
-    find: null,
-    onlyMatches: false,
-    matchesOnly: null,
-    locatedOid: null,
-    selectedOid: null,
-    selectedOids: [],
-    compare: null,
-    layout: new GraphLayout(),
     lastPath: null,
-    pendingScrollIndex: null,
 
-    reload: async (path: string) => {
-      const samePath = get().lastPath === path;
-      if (!samePath) {
-        findSeq += 1;
-        set({
-          commits: [],
-          rows: [],
-          maxLane: 0,
-          hasMore: true,
-          error: null,
-          selectedOid: null,
-          selectedOids: [],
-          compare: null,
-          filters: emptyFilters(),
-          find: null,
-          onlyMatches: false,
-          matchesOnly: null,
-          locatedOid: null,
-          layout: new GraphLayout(),
-          lastPath: path,
-          pendingScrollIndex: null,
+    activate: (path) => {
+      const state = get();
+      if (state.lastPath === path) return;
+      if (state.lastPath) {
+        const { commits, rows, maxLane, hasMore, error, filters, find, locatedOid,
+          selectedOid, selectedOids, compare, onlyMatches, matchesOnly, layout, pendingScrollIndex, scrollTop, scrollLeft } = state;
+        snapshots.set(state.lastPath, {
+          commits, rows, maxLane, hasMore, error, filters,
+          find: find ? { ...find, loading: false } : null,
+          locatedOid, selectedOid, selectedOids, compare, onlyMatches, matchesOnly, layout, pendingScrollIndex, scrollTop, scrollLeft,
         });
       }
-      const { filters, onlyMatches, find } = get();
-      const matchesOnly = matchQueryOf(onlyMatches, find);
-      const sameList = samePath && !filters.branch && !matchesOnly && !get().matchesOnly;
-      const loadedCount = sameList ? get().commits.length : 0;
+      invalidate();
+      const snapshot = snapshots.get(path) ?? emptySnapshot();
+      snapshots.delete(path);
+      set({ ...snapshot, lastPath: path, loading: false });
+    },
+
+    forget: (path) => {
+      snapshots.delete(path);
+      if (get().lastPath !== path) return;
+      invalidate();
+      set({ ...emptySnapshot(), lastPath: null, loading: false });
+    },
+
+    setScrollTop: (scrollTop) => set({ scrollTop: Math.max(0, scrollTop) }),
+    setScrollLeft: (scrollLeft) => set({ scrollLeft: Math.max(0, scrollLeft) }),
+
+    reload: async (path: string, refreshFind = true) => {
+      if (get().lastPath !== path) return;
+      const { filters, onlyMatches, find: currentFind } = get();
+      const matchesOnly = matchQueryOf(onlyMatches, currentFind);
+      const loadedCount = get().commits.length;
       const seq = ++requestSeq;
       set({ loading: true });
       try {
@@ -196,9 +215,21 @@ export const useGraph = create<GraphState>((set, get) => {
         if (seq !== requestSeq || get().lastPath !== path) return;
         const layout = new GraphLayout();
         layout.add(layoutInput(page.commits, matchesOnly));
+        const state = get();
+        const oids = new Set(page.commits.map((commit) => commit.oid));
+        const anchorIndex = Math.floor(state.scrollTop / ROW_HEIGHT);
+        const anchorOid = state.commits[anchorIndex]?.oid;
+        const nextAnchorIndex = anchorOid ? page.commits.findIndex((commit) => commit.oid === anchorOid) : -1;
+        const scrollTop = state.scrollTop > 0 && nextAnchorIndex >= 0
+          ? state.scrollTop + (nextAnchorIndex - anchorIndex) * ROW_HEIGHT
+          : state.scrollTop;
         set({
           matchesOnly,
           commits: page.commits,
+          selectedOid: state.selectedOid && oids.has(state.selectedOid) ? state.selectedOid : null,
+          selectedOids: state.selectedOids.filter((oid) => oids.has(oid)),
+          locatedOid: state.locatedOid && oids.has(state.locatedOid) ? state.locatedOid : null,
+          scrollTop,
           rows: rowsOf(layout, page.commits, matchesOnly),
           maxLane: layout.maxLane,
           hasMore: page.hasMore,
@@ -206,6 +237,8 @@ export const useGraph = create<GraphState>((set, get) => {
           loading: false,
           error: null,
         });
+        const find = get().find;
+        if (find && refreshFind) void get().setFind(path, { text: find.text, author: find.author }, -1);
       } catch (error) {
         if (seq === requestSeq) set({ loading: false, error: errorText(error) });
       }
@@ -218,16 +251,15 @@ export const useGraph = create<GraphState>((set, get) => {
     },
 
     setFilters: (path, partial) => {
-      set((s) => ({ filters: { ...s.filters, ...partial } }));
-      void get()
-        .reload(path)
-        .then(() => {
-          const find = get().find;
-          if (find && get().lastPath === path) void get().setFind(path, { text: find.text, author: find.author });
-        });
+      if (get().lastPath !== path) return;
+      findSeq += 1;
+      selectSeq += 1;
+      set((s) => ({ filters: { ...s.filters, ...partial }, scrollTop: 0, pendingScrollIndex: null }));
+      void get().reload(path);
     },
 
     setFind: async (path, query, since) => {
+      if (get().lastPath !== path) return null;
       const text = query.text.trim();
       const author = query.author.trim();
       findSeq += 1;
@@ -260,13 +292,13 @@ export const useGraph = create<GraphState>((set, get) => {
         const relist = get().onlyMatches && !sameQuery(get().matchesOnly && { text: get().matchesOnly?.search ?? '', author: get().matchesOnly?.author ?? '' }, wanted);
         if (selectSeq !== selectedAt) {
           set({ find: withActiveMatch(landed, get().selectedOid) });
-          if (relist) await get().reload(path);
+          if (relist) await get().reload(path, false);
           return null;
         }
         set({ find: landed });
         if (relist) {
-          await get().reload(path);
-          if (seq !== findSeq || get().lastPath !== path) return null;
+          await get().reload(path, false);
+          if (seq !== findSeq || get().lastPath !== path || selectSeq !== selectedAt) return null;
         }
         if (result.matches.length === 0) return null;
         return get().goToMatch(path, 0);
@@ -277,13 +309,16 @@ export const useGraph = create<GraphState>((set, get) => {
     },
 
     goToMatch: async (path, index) => {
+      if (get().lastPath !== path) return null;
+      const finding = findSeq;
+      const selectedAt = selectSeq;
       const find = get().find;
       const target = find?.matches[index];
       if (!find || !target) return null;
       set({ find: { ...find, active: index } });
       const listIndex = get().matchesOnly ? index : target.index;
       const ok = await ensureLoaded(path, listIndex);
-      if (!ok || get().lastPath !== path) return null;
+      if (!ok || get().lastPath !== path || finding !== findSeq || selectedAt !== selectSeq) return null;
       const commits = get().commits;
       const at =
         commits[listIndex]?.oid === target.oid
@@ -295,11 +330,12 @@ export const useGraph = create<GraphState>((set, get) => {
     },
 
     setOnlyMatches: async (path, on) => {
-      if (get().onlyMatches === on) return;
+      if (get().lastPath !== path || get().onlyMatches === on) return;
+      const selectedAt = selectSeq;
       const selected = get().selectedOid;
       set({ onlyMatches: on });
-      await get().reload(path);
-      if (get().lastPath !== path || get().onlyMatches !== on) return;
+      await get().reload(path, false);
+      if (get().lastPath !== path || get().onlyMatches !== on || selectedAt !== selectSeq) return;
       if (!selected) return;
       if (on) {
         const find = get().find;
@@ -312,10 +348,14 @@ export const useGraph = create<GraphState>((set, get) => {
     },
 
     revealCommit: async (path, oid) => {
+      if (get().lastPath !== path) return false;
+      const selectedAt = selectSeq;
+      const finding = findSeq;
+      const current = () => get().lastPath === path && selectedAt === selectSeq && finding === findSeq;
       const target = await ipc.historyPosition(path, oid);
-      if (!target || get().lastPath !== path) return false;
+      if (!target || !current()) return false;
       const ok = await ensureLoaded(path, target.index);
-      if (!ok || get().lastPath !== path) return false;
+      if (!ok || !current()) return false;
       const commits = get().commits;
       const at =
         commits[target.index]?.oid === target.oid

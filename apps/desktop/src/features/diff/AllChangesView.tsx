@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText } from 'lucide-react';
 import type { CommitFileInfo, FileDiff } from '@angkorgit/core';
 import { Badge, Button, Hint, Kbd, Separator, Spinner, cn } from '@angkorgit/design-system';
 import { ChangeMark, statusMeta } from '@/components/ChangeMark';
@@ -319,28 +319,28 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      aria-label={`All changes in ${label}`}
+      aria-label={`${label} 的全部改动`}
       data-all-changes
     >
       <div className="flex h-10 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-b border-border-subtle bg-surface px-3">
         <Hint
           label={
             <span className="flex items-center gap-1">
-              Back to graph <Kbd>Esc</Kbd>
+              返回提交图 <Kbd>Esc</Kbd>
             </span>
           }
         >
-          <Button variant="ghost" size="icon-sm" aria-label="Close diff" onClick={closeCenterDiff}>
-            <X className="size-4" />
+          <Button variant="ghost" size="icon-sm" aria-label="关闭 diff" onClick={closeCenterDiff}>
+            <ArrowLeft className="size-4" />
           </Button>
         </Hint>
-        <span className="text-xs font-medium">Changes</span>
+        <span className="text-xs font-medium">全部改动</span>
         <Badge tone="neutral" className="font-mono">
           {label}
         </Badge>
         {files && (
           <span className="shrink-0 text-xs text-muted">
-            {files.length === 1 ? '1 file' : `${files.length} files`}{' '}
+            {files.length === 1 ? '1 个文件' : `${files.length} 个文件`}{' '}
             <span className="text-success">+{totals.additions}</span>{' '}
             <span className="text-danger">−{totals.deletions}</span>
           </span>
@@ -350,15 +350,15 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
         <DiffViewControls
           notes={
             diffView === 'split' ? (
-              <MenuNote>Side-by-side always wraps on the all-files page so both halves stay aligned.</MenuNote>
+              <MenuNote>在“全部文件”页面中，并排视图始终自动换行，以保持左右两半对齐。</MenuNote>
             ) : undefined
           }
         />
-        <Hint label={allCollapsed ? 'Expand all files' : 'Collapse all files'}>
+        <Hint label={allCollapsed ? '展开全部文件' : '折叠全部文件'}>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={allCollapsed ? 'Expand all files' : 'Collapse all files'}
+            aria-label={allCollapsed ? '展开全部文件' : '折叠全部文件'}
             disabled={!files || files.length === 0}
             onClick={toggleAll}
           >
@@ -371,11 +371,11 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
             <Hint
               label={
                 <span className="flex items-center gap-1">
-                  Previous file <Kbd>[</Kbd>
+                  上一个文件 <Kbd>[</Kbd>
                 </span>
               }
             >
-              <Button variant="ghost" size="icon-sm" aria-label="Previous file" disabled={index <= 0} onClick={() => goFile(-1)}>
+              <Button variant="ghost" size="icon-sm" aria-label="上一个文件" disabled={index <= 0} onClick={() => goFile(-1)}>
                 <ChevronLeft className="size-4" />
               </Button>
             </Hint>
@@ -385,14 +385,14 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
             <Hint
               label={
                 <span className="flex items-center gap-1">
-                  Next file <Kbd>]</Kbd>
+                  下一个文件 <Kbd>]</Kbd>
                 </span>
               }
             >
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Next file"
+                aria-label="下一个文件"
                 disabled={index < 0 || index >= files.length - 1}
                 onClick={() => goFile(1)}
               >
@@ -406,14 +406,14 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
       <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto px-3 pb-6" data-all-changes-scroller>
         {filesError ? (
           <p className="py-16 text-center text-sm text-danger [overflow-wrap:anywhere]">
-            Could not list the changed files: {filesError}
+            无法列出改动的文件：{filesError}
           </p>
         ) : !files ? (
           <div className="flex h-full items-center justify-center">
             <Spinner className="size-5" />
           </div>
         ) : files.length === 0 ? (
-          <p className="py-16 text-center text-sm text-faint">This commit changes no files.</p>
+          <p className="py-16 text-center text-sm text-faint">此提交没有改动任何文件。</p>
         ) : (
           files.map((file) => {
             const meta = statusMeta[file.status];
@@ -441,7 +441,7 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={isCollapsed ? `Expand ${file.path}` : `Collapse ${file.path}`}
+                    aria-label={isCollapsed ? `展开 ${file.path}` : `折叠 ${file.path}`}
                     aria-expanded={!isCollapsed}
                     onClick={() => toggle(file.path)}
                   >
@@ -454,16 +454,16 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
                     <span className="max-w-full shrink-0 truncate font-medium">{basename(file.path)}</span>
                     <DirName path={file.path} className="text-[11px]" />
                     {file.oldPath && file.oldPath !== file.path && (
-                      <span className="shrink-0 truncate text-[11px] text-faint">from {file.oldPath}</span>
+                      <span className="shrink-0 truncate text-[11px] text-faint">来自 {file.oldPath}</span>
                     )}
                   </span>
                   {file.additions > 0 && <span className="shrink-0 font-mono text-[11px] text-success">+{file.additions}</span>}
                   {file.deletions > 0 && <span className="shrink-0 font-mono text-[11px] text-danger">−{file.deletions}</span>}
-                  <Hint label="Open in file view">
+                  <Hint label="在单文件视图打开">
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Open ${file.path} in file view`}
+                      aria-label={`在单文件视图打开 ${file.path}`}
                       onClick={() => openInFileView(file)}
                     >
                       <FileText className="size-3.5" />
@@ -474,13 +474,13 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
                   isLarge(file) && (
                     <div className="flex items-center gap-3 rounded-b-lg border-t border-border-subtle px-4 py-3 text-xs text-muted">
                       <span className="flex-1">
-                        Large diff, {changedLines(file).toLocaleString()} changed lines. Collapsed so the page stays fast.
+                        大型 diff，共 {changedLines(file).toLocaleString()} 行改动。已折叠以保持页面流畅。
                       </span>
                       <Button variant="secondary" size="sm" onClick={() => toggle(file.path)}>
-                        Show diff
+                        显示 diff
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => openInFileView(file)}>
-                        Open in file view
+                        在单文件视图打开
                       </Button>
                     </div>
                   )
@@ -490,7 +490,7 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
                   </div>
                 ) : entry.error ? (
                   <div className="flex items-center gap-3 px-4 py-4 text-xs">
-                    <span className="flex-1 text-danger [overflow-wrap:anywhere]">Could not load this diff: {entry.error}</span>
+                    <span className="flex-1 text-danger [overflow-wrap:anywhere]">无法加载此 diff: {entry.error}</span>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -504,12 +504,12 @@ export function AllChangesView({ target }: { target: CenterDiffTarget & { oid: s
                         queueMicrotask(() => request(file.path));
                       }}
                     >
-                      Retry
+                      重试
                     </Button>
                   </div>
                 ) : !entry.diff ? (
                   <p className="py-6 text-center text-xs text-faint">
-                    {ignoreWhitespace ? 'Only whitespace changed in this file' : 'No text changes'}
+                    {ignoreWhitespace ? '此文件仅有空白字符更改' : '没有文本更改'}
                   </p>
                 ) : (
                   <div className="overflow-x-auto rounded-b-lg" data-file-diff>

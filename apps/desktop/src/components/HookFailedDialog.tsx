@@ -30,16 +30,16 @@ export interface HookWarningView {
 
 const COPY: Record<HookOperation, { outcome: string; retry: string }> = {
   commit: {
-    outcome: 'Nothing was committed. Your message is still in the commit box.',
-    retry: 'Commit without hooks',
+    outcome: '未创建任何提交。提交消息仍保留在提交框中。',
+    retry: '跳过钩子提交',
   },
   amend: {
-    outcome: 'The last commit was not changed. Your message is still in the commit box.',
-    retry: 'Amend without hooks',
+    outcome: '上一次提交未被修改。提交消息仍保留在提交框中。',
+    retry: '跳过钩子修订',
   },
   push: {
-    outcome: 'Nothing was pushed.',
-    retry: 'Push without hooks',
+    outcome: '未推送任何内容。',
+    retry: '跳过钩子推送',
   },
 };
 
@@ -85,7 +85,7 @@ export function HookFailedDialog({
     <Dialog open={failure !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-2xl" data-hook-failed={failure?.operation}>
         <DialogHeader>
-          <DialogTitle>A hook stopped the {failure?.operation ?? 'commit'}</DialogTitle>
+          <DialogTitle>钩子阻止了{failure?.operation === 'amend' ? '修订' : failure?.operation === 'push' ? '推送' : '提交'}</DialogTitle>
           <DialogDescription>
             {failure?.message} {text.outcome}
           </DialogDescription>
@@ -98,7 +98,7 @@ export function HookFailedDialog({
               <ShieldOff /> {text.retry}
             </Button>
             <Button onClick={onClose} autoFocus>
-              Close
+              关闭
             </Button>
           </div>
         </DialogFooter>

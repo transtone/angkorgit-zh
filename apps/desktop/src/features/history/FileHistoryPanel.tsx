@@ -188,7 +188,7 @@ export function FileHistoryPanel({ file }: { file: string }) {
       })
       .catch((error) => {
         if (seq !== historySeq.current) return;
-        toast.error(`File history failed: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`文件历史加载失败：${(error as { message?: string }).message ?? error}`);
       })
       .finally(() => {
         if (seq === historySeq.current) setLoadingMore(false);
@@ -217,7 +217,7 @@ export function FileHistoryPanel({ file }: { file: string }) {
       })
       .catch((error) => {
         if (cancelled) return;
-        toast.error(`Could not load diff: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`无法加载 diff：${(error as { message?: string }).message ?? error}`);
         setDiff(null);
       })
       .finally(() => {
@@ -234,17 +234,17 @@ export function FileHistoryPanel({ file }: { file: string }) {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      aria-label={`History of ${file}`}
+      aria-label={`${file} 的历史`}
     >
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border-subtle bg-surface px-3">
         <Hint
           label={
             <span className="flex items-center gap-1">
-              Back to graph <Kbd>Esc</Kbd>
+              返回提交图 <Kbd>Esc</Kbd>
             </span>
           }
         >
-          <Button variant="ghost" size="icon-sm" aria-label="Close file history" onClick={closeFileHistory}>
+          <Button variant="ghost" size="icon-sm" aria-label="关闭文件历史" onClick={closeFileHistory}>
             <X className="size-4" />
           </Button>
         </Hint>
@@ -262,74 +262,74 @@ export function FileHistoryPanel({ file }: { file: string }) {
             size="sm"
             className={cn('h-6 px-2', pane === 'diff' && 'bg-surface-raised text-foreground')}
             aria-pressed={pane === 'diff'}
-            aria-label="Diff view"
+            aria-label="差异视图"
             onClick={() => setPane('diff')}
           >
-            Diff
+            差异
           </Button>
           <Button
             variant="ghost"
             size="sm"
             className={cn('h-6 px-2', pane === 'blame' && 'bg-surface-raised text-foreground')}
             aria-pressed={pane === 'blame'}
-            aria-label="Blame view"
+            aria-label="溯源视图"
             onClick={() => setPane('blame')}
           >
             <UserRoundSearch className="size-3.5" />
-            Blame
+            溯源
           </Button>
         </div>
         {pane === 'diff' && (
           <>
-        <Hint label="Inline diff">
+        <Hint label="内联 diff">
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Inline diff"
+            aria-label="内联 diff"
             className={cn(diffView === 'inline' && 'bg-surface-raised text-foreground')}
             onClick={() => setDiffView('inline')}
           >
             <Rows3 className="size-3.5" />
           </Button>
         </Hint>
-        <Hint label="Side-by-side diff">
+        <Hint label="并排 diff">
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Side-by-side diff"
+            aria-label="并排 diff"
             className={cn(diffView === 'split' && 'bg-surface-raised text-foreground')}
             onClick={() => setDiffView('split')}
           >
             <Columns2 className="size-3.5" />
           </Button>
         </Hint>
-        <Hint label={wordDiff ? 'Word diff on' : 'Word diff off'}>
+        <Hint label={wordDiff ? '词级 diff 开' : '词级 diff 关'}>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Toggle word diff"
+            aria-label="切换词级 diff"
             className={cn(wordDiff && 'bg-surface-raised text-primary')}
             onClick={() => setWordDiff(!wordDiff)}
           >
             <WholeWord className="size-3.5" />
           </Button>
         </Hint>
-        <Hint label={wrapLines ? 'Lines wrapped — click for horizontal scroll' : 'Wrap long lines'}>
+        <Hint label={wrapLines ? '已自动换行——点击横向滚动' : '自动换行'}>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Toggle line wrapping"
+            aria-label="切换自动换行"
             className={cn(wrapLines && 'bg-surface-raised text-primary')}
             onClick={() => setWrapLines(!wrapLines)}
           >
             <WrapText className="size-3.5" />
           </Button>
         </Hint>
-        <Hint label={fullFileDiff ? 'Whole file shown — click for changes only' : 'Show whole file'}>
+        <Hint label={fullFileDiff ? '已显示整个文件——点击仅显示更改' : '显示整个文件'}>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Toggle whole file view"
+            aria-label="切换整文件视图"
             className={cn(fullFileDiff && 'bg-surface-raised text-primary')}
             onClick={() => setFullFileDiff(!fullFileDiff)}
           >
@@ -345,9 +345,9 @@ export function FileHistoryPanel({ file }: { file: string }) {
         <div ref={listScrollRef} className="w-72 shrink-0 overflow-y-auto border-r border-border-subtle bg-surface">
           {historyError ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-              <p className="text-sm text-danger">Could not load file history: {historyError}</p>
+              <p className="text-sm text-danger">无法加载文件历史： {historyError}</p>
               <Button variant="ghost" size="sm" onClick={() => setHistoryAttempt((n) => n + 1)}>
-                Retry
+                重试
               </Button>
             </div>
           ) : commits === null ? (
@@ -357,8 +357,8 @@ export function FileHistoryPanel({ file }: { file: string }) {
           ) : commits.length === 0 ? (
             <PaneEmpty
               icon={<GitCommitHorizontal />}
-              title="No history"
-              description="No commits touch this file on the current branch."
+              title="没有历史记录"
+              description="当前分支上没有提交改动过此文件。"
             />
           ) : (
             <>
@@ -384,7 +384,7 @@ export function FileHistoryPanel({ file }: { file: string }) {
                   <Pencil className="size-3" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs text-foreground">Working copy</span>
+                  <span className="block truncate text-xs text-foreground">工作副本</span>
                   <span className="block truncate text-[11px] text-muted">The file as it is on disk right now</span>
                 </span>
               </div>
@@ -425,12 +425,12 @@ export function FileHistoryPanel({ file }: { file: string }) {
                       <Badge tone="neutral" className="font-mono text-[10px]">
                         {commit.shortOid}
                       </Badge>
-                      <Hint label="Open this commit in the graph with all its files">
+                      <Hint label="在提交图中打开此提交及其所有文件">
                         <Button
                           variant="ghost"
                           size="icon-sm"
                           className="h-5 w-5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                          aria-label={`Open commit ${commit.shortOid}`}
+                          aria-label={`打开提交 ${commit.shortOid}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             openCommit(commit);
@@ -446,7 +446,7 @@ export function FileHistoryPanel({ file }: { file: string }) {
               {hasMore && (
                 <div className="py-2 text-center">
                   <Button variant="ghost" size="sm" disabled={loadingMore} onClick={loadOlder}>
-                    {loadingMore ? <Spinner className="size-3.5" /> : 'Show older changes'}
+                    {loadingMore ? <Spinner className="size-3.5" /> : '显示更早的更改'}
                   </Button>
                 </div>
               )}
@@ -496,20 +496,20 @@ export function FileHistoryPanel({ file }: { file: string }) {
                   {selected === WORKING_COPY ? (
                     <SettingEmpty
                       icon={<FileCheck className="size-4" />}
-                      title="No uncommitted changes"
-                      description={`${basename(file)} on disk matches the last commit.`}
+                      title="无未提交更改"
+                      description={`${basename(file)} 在磁盘上的内容与最后一次提交一致。`}
                     />
                   ) : selected ? (
                     <SettingEmpty
                       icon={<FileText className="size-4" />}
-                      title="Nothing changed in this commit"
-                      description={`This commit did not touch ${basename(file)}. It may have been renamed here, or the change lives in another file.`}
+                      title="此次提交没有任何更改"
+                      description={`此次提交未改动 ${basename(file)}。它可能在此处被重命名，或改动位于另一个文件中。`}
                     />
                   ) : (
                     <SettingEmpty
                       icon={<MousePointerClick className="size-4" />}
-                      title="Pick a commit"
-                      description="Select a commit on the left to see what it changed in this file."
+                      title="选择一个提交"
+                      description="在左侧选择一个提交，查看它对此文件的更改。"
                     />
                   )}
                 </div>
@@ -531,15 +531,15 @@ export function FileHistoryPanel({ file }: { file: string }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="bottom">
             <DropdownMenuItem onClick={() => openCommit(commitMenu.commit)}>
-              <GitCommitHorizontal /> Open commit with all its files
+              <GitCommitHorizontal /> 打开该提交及其全部文件
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(commitMenu.commit.oid);
-                toast.success('Hash copied');
+                toast.success('已复制哈希');
               }}
             >
-              <Copy /> Copy hash
+              <Copy /> 将提交 ID 复制到剪贴板
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -555,29 +555,29 @@ export function FileHistoryPanel({ file }: { file: string }) {
               <DropdownMenuItem
                 onClick={() => {
                   void navigator.clipboard.writeText(lineMenu.selection);
-                  toast.success('Copied');
+                  toast.success('已复制');
                 }}
               >
-                <Copy /> Copy
+                <Copy /> 复制
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(lineMenu.info.line.content);
-                toast.success('Line copied');
+                toast.success('行已复制');
               }}
             >
-              <Copy /> Copy line
+              <Copy /> 复制行
             </DropdownMenuItem>
             {lineMenu.location && (
               <DropdownMenuItem
                 data-copy-location={lineMenu.location}
                 onClick={() => {
                   void navigator.clipboard.writeText(lineMenu.location ?? '');
-                  toast.success('Path and line copied', { description: lineMenu.location });
+                  toast.success('路径和行号已复制', { description: lineMenu.location });
                 }}
               >
-                <MapPin /> Copy path and line
+                <MapPin /> 复制路径和行号
                 <span className="ml-auto max-w-48 truncate pl-6 font-mono text-[11px] text-faint">
                   {basename(lineMenu.location)}
                 </span>
@@ -586,7 +586,7 @@ export function FileHistoryPanel({ file }: { file: string }) {
             <DropdownMenuItem
               onClick={() => selectSide(lineMenu.info.side ?? 'new')}
             >
-              <TextSelect /> Select all
+              <TextSelect /> 全选
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronsDownUp,
   Cloud,
+  CloudOff,
   Copy,
   Eraser,
   Folder,
@@ -63,12 +64,13 @@ import { confirmDialog } from '@/components/confirm';
 import { isHookFailure, reportHookFailure } from '@/components/hookFailure';
 import { EmptyCard } from '@/components/EmptyCard';
 import { useRepo } from '@/features/repository/store';
+import { TagRemoteStatus, tagRemoteSummary } from '@/features/repository/TagRemoteStatus';
 import { useGraph } from '@/features/graph/store';
 import { useUi } from '@/features/ui/store';
 import { useUndo, type UndoKind } from '@/features/history/undoStore';
 import { useForge } from '@/features/forge/store';
 import { useSettings } from '@/features/settings/store';
-import { forgeNoun, pullRequestCheckoutSpec, remoteWebUrl } from '@angkorgit/core';
+import { forgeNoun, pickRemote, pullRequestCheckoutSpec, remoteWebUrl } from '@angkorgit/core';
 import type { BranchInfo, PullRequestInfo, RemoteInfo, StashInfo, SubmoduleInfo, TagInfo, WorktreeInfo } from '@angkorgit/core';
 import { capCount, isMac } from '@/shared/utils';
 import { killTerminalSession } from '@/features/terminal/sessions';
@@ -217,7 +219,12 @@ function Section({
 export function Sidebar() {
   const repo = useRepo((s) => s.repo);
   const branches = useRepo((s) => s.branches);
+  const staleRemoteRefs = useRepo((s) => s.staleRemoteRefs);
+  const isStaleRemote = (branch: BranchInfo) => branch.isRemote && staleRemoteRefs.has(`refs/remotes/${branch.name}`);
+  const staleRemoteTitle = (branch: BranchInfo) =>
+    `过期的远程跟踪分支 — ${branch.name} — 远端已不存在此分支，本地仍保留跟踪引用；可右键删除远程跟踪引用。`;
   const tags = useRepo((s) => s.tags);
+  const tagRemoteStatus = useRepo((s) => s.tagRemoteStatus);
   const stashes = useRepo((s) => s.stashes);
   const remotes = useRepo((s) => s.remotes);
   const submodules = useRepo((s) => s.submodules);
@@ -256,7 +263,9 @@ export function Sidebar() {
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [dropAction, setDropAction] = useState<{ source: string; target: string; canFf?: boolean } | null>(null);
   const [branchMenu, setBranchMenu] = useState<{ x: number; y: number; branch: BranchInfo } | null>(null);
-  const [branchMenuFf, setBranchMenuFf] = useState<boolean | null>(null);
+  const [branchMenuFf, setBranchMenuFf] = useState<{
+    head: string; source: string; current: boolean; selected: boolean;
+  } | null>(null);
   const [subMenu, setSubMenu] = useState<{ x: number; y: number; sub: SubmoduleInfo } | null>(null);
   const [remoteMenu, setRemoteMenu] = useState<{ x: number; y: number; remote: RemoteInfo } | null>(null);
   const [worktreeMenu, setWorktreeMenu] = useState<{ x: number; y: number; worktree: WorktreeInfo } | null>(null);
@@ -272,7 +281,7 @@ export function Sidebar() {
       .open(`${path}/${sub.path}`)
       .catch(() =>
         toast.error(
-          `Could not open ${sub.path} — the submodule may not be initialized. Run "Update" on it first.`,
+          `无法打开 ${sub.path}——子模块可能尚未初始化，请先对其执行“更新”。`,
         ),
       );
   };
@@ -292,7 +301,7 @@ export function Sidebar() {
       .getState()
       .open(wt.path)
       .catch((error) =>
-        toast.error(`Could not open ${wt.name}: ${(error as { message?: string }).message ?? error}`),
+        toast.error(`无法打开 ${wt.name}：${(error as { message?: string }).message ?? error}`),
       );
   };
 
@@ -318,29 +327,34 @@ export function Sidebar() {
             shouldRecord: outcomeOk,
           })
         : await op();
-      toastOutcome(result as { status?: string; message?: string } | undefined, `${label} done`);
+      toastOutcome(result as { status?: string; message?: string } | undefined, `${label} 已完成`);
       await refreshAll();
+      if ((label.includes('推送') || label.startsWith('获取') || label.startsWith('拉取')) && useRepo.getState().repo?.path === path) {
+        void useRepo.getState().checkStaleRemoteRefs();
+      }
     } catch (error) {
       if (retryWithoutHooks && isHookFailure(error)) {
         reportHookFailure({ repoPath: path, operation: 'push', error, retry: retryWithoutHooks });
         return;
       }
-      toastActionError(`${label} failed`, error);
+      toastActionError(`${label} 失败`, error);
     }
   };
 
+  const tagRemote = pickRemote(remotes, branches.find((b) => b.isHead && !b.isRemote)?.upstream)?.name;
+  const tagSummary = (name: string) => tagRemoteSummary(name, { tagRemoteStatus, remotes, remoteName: tagRemote });
   const pushTag = (tag: string, noVerify = false): void =>
     void act(
-      `Push tag ${tag}`,
-      () => ipc.pushTag(path, remotes[0]?.name ?? 'origin', tag, noVerify),
+      `推送标签 ${tag}`,
+      () => ipc.pushTag(path, tagRemote ?? 'origin', tag, noVerify),
       undefined,
       () => pushTag(tag, true),
     );
 
   const pushBranch = (branch: string, noVerify = false): void =>
     void act(
-      `Push ${branch}`,
-      () => ipc.push(path, remotes[0]?.name ?? 'origin', false, false, true, branch, noVerify),
+      `推送 ${branch}`,
+      () => ipc.push(path, pickRemote(remotes, branches.find((b) => !b.isRemote && b.name === branch)?.upstream)?.name ?? 'origin', false, false, true, branch, noVerify),
       undefined,
       () => pushBranch(branch, true),
     );
@@ -348,23 +362,23 @@ export function Sidebar() {
   const removeWorktree = async (wt: WorktreeInfo) => {
     if (wt.isMain) return;
     if (wt.isMissing) {
-      await act(`Forget ${wt.name}`, () => ipc.worktreeRemove(path, wt.name, false));
+      await act(`忘记 ${wt.name}`, () => ipc.worktreeRemove(path, wt.name, false));
       return;
     }
     const dirty = worktreeDirty(wt);
-    const branchNote = wt.branch ? ` The branch ${wt.branch} and its commits stay in the repository.` : ' Commits stay in the repository.';
+    const branchNote = wt.branch ? ` 分支 ${wt.branch} 及其提交保留在仓库中。` : ' 提交保留在仓库中。';
     const ok = await confirmDialog({
-      title: `Remove worktree "${wt.name}"?`,
+      title: `移除工作树 "${wt.name}"?`,
       description: dirty
-        ? `This folder has uncommitted changes. Removing it deletes the folder and everything in it.${branchNote}`
-        : `The folder is deleted.${branchNote}`,
+        ? `此文件夹有未提交的更改。移除它将删除该文件夹及其中的所有内容。${branchNote}`
+        : `此文件夹已删除。${branchNote}`,
       path: wt.path,
-      confirmLabel: dirty ? 'Delete changes and remove' : 'Remove worktree',
+      confirmLabel: dirty ? '删除更改并移除' : '移除工作树',
       destructive: true,
     });
     if (!ok) return;
     if (!wt.isCurrent) {
-      await act(`Remove worktree ${wt.name}`, () => ipc.worktreeRemove(path, wt.name, dirty));
+      await act(`移除工作树 ${wt.name}`, () => ipc.worktreeRemove(path, wt.name, dirty));
       return;
     }
     const main = worktrees.find((w) => w.isMain);
@@ -372,18 +386,18 @@ export function Sidebar() {
     try {
       await useRepo.getState().open(main.path);
     } catch (error) {
-      toast.error(`Could not switch to ${main.name}: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`无法切换到 ${main.name}：${(error as { message?: string }).message ?? error}`);
       return;
     }
     useUi.getState().closeRepoTab(wt.path);
     killTerminalSession(wt.path);
     try {
       await ipc.worktreeRemove(main.path, wt.name, dirty);
-      toast.success(`Removed worktree ${wt.name}`);
+      toast.success(`已移除工作树 ${wt.name}`);
       await useRepo.getState().refresh();
       await graphReload(main.path);
     } catch (error) {
-      toast.error(`Remove worktree failed: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`移除工作树失败：${(error as { message?: string }).message ?? error}`);
     }
   };
 
@@ -395,13 +409,13 @@ export function Sidebar() {
         await useUndo.getState().tracked({
           path,
           kind: 'checkout',
-          label: `Checkout ${target}`,
+          label: `检出 ${target}`,
           action: () => ipc.checkout(path, target),
         });
       }
-      await act(`Merge ${source} into ${target}`, () => ipc.merge(path, source, noFf), { kind: 'merge' });
+      await act(`将 ${source} 合并到 ${target}`, () => ipc.merge(path, source, noFf), { kind: 'merge' });
     } catch (error) {
-      toastActionError('Merge failed', error);
+      toastActionError('合并失败', error);
     }
   };
 
@@ -413,13 +427,13 @@ export function Sidebar() {
         await useUndo.getState().tracked({
           path,
           kind: 'checkout',
-          label: `Checkout ${source}`,
+          label: `检出 ${source}`,
           action: () => ipc.checkout(path, source),
         });
       }
-      await act(`Rebase ${source} onto ${target}`, () => ipc.rebase(path, target), { kind: 'rebase' });
+      await act(`将 ${source} 变基到 ${target}`, () => ipc.rebase(path, target), { kind: 'rebase' });
     } catch (error) {
-      toastActionError('Rebase failed', error);
+      toastActionError('变基失败', error);
     }
   };
 
@@ -438,12 +452,12 @@ export function Sidebar() {
     const spec = forgeRemote ? pullRequestCheckoutSpec(forgeRemote.kind, pr) : null;
     if (!spec) {
       toast.error(
-        `This ${forgeNoun(forgeRemote?.kind)} cannot be checked out from AngKorGit — open it in the browser instead.`,
+        `无法从 AngKorGit 检出此${forgeNoun(forgeRemote?.kind)}——请改在浏览器中打开。`,
       );
       return;
     }
     void act(
-      `Checkout #${pr.number}`,
+      `检出 #${pr.number}`,
       () =>
         ipc.prCheckout(path, forgeRemoteName ?? 'origin', spec.sourceRef, spec.localBranch, spec.track),
       { kind: 'checkout' },
@@ -497,12 +511,12 @@ export function Sidebar() {
     const original = edit.original;
     if (original === null) {
       const name = edit.name.trim();
-      await act(`Add remote ${name}`, async () => {
+      await act(`添加远端 ${name}`, async () => {
         await ipc.remoteAdd(path, name, edit.url);
         return ipc.fetch(path, name, true, false);
       });
     } else {
-      await act(`Update remote ${original}`, () => ipc.remoteEdit(path, original, edit.name, edit.url));
+      await act(`更新远端 ${original}`, () => ipc.remoteEdit(path, original, edit.name, edit.url));
     }
     setSavingRemote(false);
     setEditRemote(null);
@@ -549,24 +563,23 @@ export function Sidebar() {
       return next;
     });
 
-  const branchMenuSource = branchMenu?.branch.isHead ? null : (branchMenu?.branch.name ?? null);
+  const branchMenuSource = !branchMenu || branchMenu.branch.isHead ? null
+    : branchMenu.branch.isRemote ? `refs/remotes/${branchMenu.branch.name}` : branchMenu.branch.name;
+  const currentBranch = repo?.headBranch;
   useEffect(() => {
     setBranchMenuFf(null);
-    if (!branchMenuSource) return;
-    const head = useRepo.getState().repo?.headBranch;
-    if (!head) {
-      setBranchMenuFf(false);
-      return;
-    }
+    if (!branchMenuSource || !currentBranch || currentBranch === branchMenuSource) return;
     let cancelled = false;
-    void ipc
-      .mergeCanFastForward(path, head, branchMenuSource)
-      .then((ok) => !cancelled && setBranchMenuFf(ok))
-      .catch(() => !cancelled && setBranchMenuFf(false));
+    void Promise.all([
+      ipc.mergeCanFastForward(path, currentBranch, branchMenuSource),
+      ipc.mergeCanFastForward(path, branchMenuSource, currentBranch),
+    ])
+      .then(([current, selected]) => !cancelled && setBranchMenuFf({ head: currentBranch, source: branchMenuSource, current, selected }))
+      .catch(() => !cancelled && setBranchMenuFf(null));
     return () => {
       cancelled = true;
     };
-  }, [path, branchMenuSource]);
+  }, [path, branchMenuSource, currentBranch]);
 
   if (!repo) return null;
 
@@ -580,10 +593,10 @@ export function Sidebar() {
   const renderWorktree = (wt: WorktreeInfo) => {
     const dirty = worktreeDirty(wt);
     const subtitle = wt.isMissing
-      ? 'folder missing'
+      ? '文件夹缺失'
       : wt.isDetached
-        ? `detached @ ${wt.headOid?.slice(0, 8) ?? '?'}`
-        : wt.branch ?? 'no branch';
+        ? `游离于 ${wt.headOid?.slice(0, 8) ?? '?'}`
+        : wt.branch ?? '无分支';
     return (
       <div
         key={wt.path}
@@ -603,22 +616,22 @@ export function Sidebar() {
         )}
         title={
           wt.isMissing
-            ? `${wt.path} — this folder no longer exists`
+            ? `${wt.path} — 此文件夹已不存在`
             : wt.isCurrent
-              ? `${wt.path} — open in this tab`
-              : `${wt.path} — click to switch to this worktree`
+              ? `${wt.path} — 在此标签页中打开`
+              : `${wt.path} — 点击切换到该工作树`
         }
       >
         <HeadMark active={wt.isCurrent} />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate">{wt.name}</span>
-            {wt.isMain && <Home className="size-3 shrink-0 text-faint" aria-label="Main worktree" />}
-            {wt.isLocked && <Lock className="size-3 shrink-0 text-faint" aria-label="Locked" />}
+            {wt.isMain && <Home className="size-3 shrink-0 text-faint" aria-label="主工作树" />}
+            {wt.isLocked && <Lock className="size-3 shrink-0 text-faint" aria-label="已锁定" />}
             {wt.isMissing ? (
-              <AlertTriangle className="size-3 shrink-0 text-danger" aria-label="Folder missing" />
+              <AlertTriangle className="size-3 shrink-0 text-danger" aria-label="文件夹缺失" />
             ) : dirty ? (
-              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="Uncommitted changes" />
+              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-label="未提交的更改" />
             ) : null}
           </span>
           <span className="truncate font-mono text-[10px] text-faint">{subtitle}</span>
@@ -627,7 +640,7 @@ export function Sidebar() {
           variant="ghost"
           size="icon-sm"
           className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-          aria-label={`${wt.name} actions`}
+          aria-label={`工作树 ${wt.name} 的操作`}
           onClick={(e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
@@ -697,20 +710,20 @@ export function Sidebar() {
         dragging === branch.name && 'opacity-40',
         dropTarget === branch.name && 'bg-primary/10 ring-1 ring-inset ring-primary/60',
       )}
-      title={`${branch.name} — drag onto another branch to merge or rebase`}
+      title={`${branch.name} — 拖到另一个分支上以合并或变基`}
     >
       <button
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
         onDoubleClick={() => {
           const held = heldBy.get(branch.name);
           if (held) openWorktree(held);
-          else void act(`Checkout ${branch.name}`, () => ipc.checkout(path, branch.name), { kind: 'checkout' });
+          else void act(`检出 ${branch.name}`, () => ipc.checkout(path, branch.name), { kind: 'checkout' });
         }}
         onClick={() => setFilters(path, { branch: filters.branch === branch.name ? '' : branch.name })}
         title={
           heldBy.has(branch.name)
-            ? `${branch.name} — checked out in worktree ${heldBy.get(branch.name)?.name}; double-click to switch there`
-            : `${branch.name} — click to filter graph, double-click to checkout`
+            ? `${branch.name} — 已在工作树 ${heldBy.get(branch.name)?.name} 中检出；双击切换到那里`
+            : `${branch.name} — 点击筛选提交图，双击检出`
         }
       >
         <HeadMark active={branch.isHead} />
@@ -718,7 +731,7 @@ export function Sidebar() {
         {heldBy.has(branch.name) && (
           <FolderTree
             className="size-3 shrink-0 text-faint"
-            aria-label={`Checked out in worktree ${heldBy.get(branch.name)?.name}`}
+            aria-label={`已在工作树 ${heldBy.get(branch.name)?.name} 中检出`}
           />
         )}
         {branch.ahead > 0 && <Badge tone="primary">↑{capCount(branch.ahead)}</Badge>}
@@ -728,7 +741,7 @@ export function Sidebar() {
         variant="ghost"
         size="icon-sm"
         className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-        aria-label={`${branch.name} actions`}
+        aria-label={`分支 ${branch.name} 的操作`}
         onClick={(e) => {
           e.stopPropagation();
           const rect = e.currentTarget.getBoundingClientRect();
@@ -760,23 +773,24 @@ export function Sidebar() {
       style={{ paddingLeft: 28 + depth * 14 }}
       className={cn(
         'group flex cursor-grab items-center gap-2 rounded-md px-2 py-1 text-sm text-muted hover:bg-surface-raised active:cursor-grabbing',
+        isStaleRemote(branch) && 'text-faint',
         dragging === branch.name && 'opacity-40',
       )}
-      title={`${branch.name} — drag onto a local branch to merge or rebase`}
+      title={isStaleRemote(branch) ? staleRemoteTitle(branch) : `${branch.name} — 拖到本地分支上进行合并或变基`}
     >
       <button
         className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        onDoubleClick={() => void act(`Checkout ${branch.name}`, () => ipc.checkout(path, branch.name), { kind: 'checkout' })}
-        title={`${branch.name} — double-click to check out ${branch.name.split('/').slice(1).join('/')} from it (fast-forwards the local branch when it is behind)`}
+        onDoubleClick={() => void act(`检出 ${branch.name}`, () => ipc.checkout(path, branch.name), { kind: 'checkout' })}
+        title={isStaleRemote(branch) ? staleRemoteTitle(branch) : `${branch.name}——双击从此处检出 ${branch.name.split('/').slice(1).join('/')}（本地分支落后时会快进）`}
       >
-        <HeadMark active={false} />
+        {isStaleRemote(branch) ? <CloudOff className="size-3.5 shrink-0" aria-label="过期的远程跟踪分支" /> : <HeadMark active={false} />}
         <span className="min-w-0 truncate">{label}</span>
       </button>
       <Button
         variant="ghost"
         size="icon-sm"
         className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-        aria-label={`${branch.name} actions`}
+        aria-label={`分支 ${branch.name} 的操作`}
         onClick={(e) => {
           e.stopPropagation();
           const rect = e.currentTarget.getBoundingClientRect();
@@ -834,7 +848,7 @@ export function Sidebar() {
                 variant="ghost"
                 size="icon-sm"
                 className="mr-0.5 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                aria-label={`Remote ${remote.name} actions`}
+                aria-label={`远端 ${remote.name} 的操作`}
                 onClick={(e) => {
                   e.stopPropagation();
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -862,7 +876,7 @@ export function Sidebar() {
       <div
         className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-sm text-muted"
         style={{ paddingLeft: 10 }}
-        title={`${remote.name} — ${remote.url} (no branches fetched yet)`}
+        title={`${remote.name} — ${remote.url} （尚未拉取任何分支）`}
       >
         <span className="size-3.5 shrink-0" />
         <Cloud className="size-3.5 shrink-0 text-faint" />
@@ -873,7 +887,7 @@ export function Sidebar() {
         variant="ghost"
         size="icon-sm"
         className="mr-0.5 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-        aria-label={`Remote ${remote.name} actions`}
+        aria-label={`远端 ${remote.name} 的操作`}
         onClick={(e) => {
           e.stopPropagation();
           const rect = e.currentTarget.getBoundingClientRect();
@@ -886,23 +900,23 @@ export function Sidebar() {
   );
 
   return (
-    <aside className="flex h-full flex-col bg-surface" aria-label="Branches and refs">
+    <aside className="flex h-full flex-col bg-surface" aria-label="分支与引用">
       <div className="flex items-center gap-1 p-2">
         <div className="relative min-w-0 flex-1">
           <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter refs…"
+            placeholder="过滤引用…"
             className="h-7 border-transparent bg-surface-raised pl-8 text-xs"
           />
         </div>
-        <Hint label="Collapse all sections">
+        <Hint label="折叠全部分区">
           <Button
             variant="ghost"
             size="icon-sm"
             className="shrink-0 text-faint hover:text-foreground"
-            aria-label="Collapse all sections"
+            aria-label="折叠全部分区"
             disabled={!anySectionOpen && expandedFolders.size === 0}
             onClick={collapseAll}
           >
@@ -915,11 +929,11 @@ export function Sidebar() {
         <Section
           {...section('branches')}
           icon={<GitBranch className="size-3.5" />}
-          title="Branches"
+          title="分支"
           count={locals.length}
           action={
-            <Hint label="New branch">
-              <Button variant="ghost" size="icon-sm" aria-label="New branch" onClick={() => openDialog('createBranch')}>
+            <Hint label="新建分支">
+              <Button variant="ghost" size="icon-sm" aria-label="新建分支" onClick={() => openDialog('createBranch')}>
                 <Plus className="size-3.5" />
               </Button>
             </Hint>
@@ -938,31 +952,31 @@ export function Sidebar() {
           {q && locals.length > FLAT_FILTER_CAP && (
             <div className="px-2 py-1 pl-7 text-xs text-faint">+{locals.length - FLAT_FILTER_CAP} more…</div>
           )}
-          {noFilterMatches && <div className="px-2 py-1 pl-7 text-xs text-faint">No refs match the filter.</div>}
+          {noFilterMatches && <div className="px-2 py-1 pl-7 text-xs text-faint">没有匹配过滤条件的引用。</div>}
         </Section>
         {spacerAfter('branches')}
 
         <Section
           {...section('worktrees')}
           icon={<FolderTree className="size-3.5" />}
-          title="Worktrees"
+          title="工作树"
           count={worktrees.length}
           action={
             <span className="flex items-center">
               {worktrees.some((w) => w.isMissing) && (
-                <Hint label="Forget worktrees whose folder is gone">
+                <Hint label="遗忘文件夹已消失的工作树">
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Prune missing worktrees"
-                    onClick={() => void act('Prune worktrees', () => ipc.worktreePrune(path))}
+                    aria-label="清理缺失的工作树"
+                    onClick={() => void act('清理工作树', () => ipc.worktreePrune(path))}
                   >
                     <Eraser className="size-3.5" />
                   </Button>
                 </Hint>
               )}
-              <Hint label="New worktree">
-                <Button variant="ghost" size="icon-sm" aria-label="New worktree" onClick={() => openDialog('createWorktree')}>
+              <Hint label="新建工作树">
+                <Button variant="ghost" size="icon-sm" aria-label="新建工作树" onClick={() => openDialog('createWorktree')}>
                   <Plus className="size-3.5" />
                 </Button>
               </Hint>
@@ -979,8 +993,8 @@ export function Sidebar() {
           {!repoRefreshing && worktrees.length <= 1 && (
             <EmptyCard
               icon={<FolderTree />}
-              title="Two branches, two folders"
-              description="Fix a bug or run an agent beside your work. No stashing."
+              title="两个分支，两个文件夹"
+              description="在现有工作之外修缺陷或运行代理，无需暂存。"
               action={
                 <Button
                   variant="secondary"
@@ -988,14 +1002,14 @@ export function Sidebar() {
                   className="w-full justify-center"
                   onClick={() => openDialog('createWorktree')}
                 >
-                  <Plus className="size-3.5" /> New worktree
+                  <Plus className="size-3.5" /> 新建工作树
                 </Button>
               }
             />
           )}
           {worktrees.length > 1 && filteredWorktrees.map(renderWorktree)}
           {worktrees.length > 1 && q && filteredWorktrees.length === 0 && (
-            <div className="px-2 py-1 pl-7 text-xs text-faint">No worktrees match the filter.</div>
+            <div className="px-2 py-1 pl-7 text-xs text-faint">没有匹配过滤条件的工作树。</div>
           )}
         </Section>
         {spacerAfter('worktrees')}
@@ -1009,21 +1023,21 @@ export function Sidebar() {
             count={filteredPrs.length}
             action={
               <span className="flex items-center">
-                <Hint label="Refresh pull requests">
+                <Hint label="刷新拉取请求">
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Refresh pull requests"
+                    aria-label="刷新拉取请求"
                     onClick={() => void useForge.getState().load(true)}
                   >
                     <RefreshCw className={cn('size-3.5', forgeLoading && 'animate-spin')} />
                   </Button>
                 </Hint>
-                <Hint label="Create pull request">
+                <Hint label="创建拉取请求">
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Create pull request"
+                    aria-label="创建拉取请求"
                     onClick={() => openDialog('createPullRequest')}
                   >
                     <Plus className="size-3.5" />
@@ -1048,7 +1062,7 @@ export function Sidebar() {
                 onClick={() => void useForge.getState().load(true)}
               >
                 {forgeError}
-                <span className="mt-0.5 block text-primary">Click to retry</span>
+                <span className="mt-0.5 block text-primary">点击重试</span>
               </button>
             )}
             {forgeAccount && !forgeError && filteredPrs.length === 0 && !forgeLoading && (
@@ -1066,7 +1080,7 @@ export function Sidebar() {
               <div
                 key={pr.number}
                 className="group flex items-center gap-2 rounded-md px-2 py-1 pl-7 text-sm hover:bg-surface-raised"
-                title={`#${pr.number} ${pr.title} — ${pr.author} wants to merge ${pr.sourceBranch} into ${pr.targetBranch}. Double-click to check out, right-click for actions.`}
+                title={`#${pr.number} ${pr.title} — ${pr.author} 想要将 ${pr.sourceBranch} 合并到 ${pr.targetBranch}。双击检出，右键查看更多操作。`}
                 onDoubleClick={() => checkoutPullRequest(pr)}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -1076,12 +1090,12 @@ export function Sidebar() {
                 <span className="min-w-0 flex-1 truncate">
                   <span className="text-faint">#{pr.number}</span> {pr.title}
                 </span>
-                {pr.isDraft && <Badge>Draft</Badge>}
+                {pr.isDraft && <Badge>草稿</Badge>}
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                  aria-label={`Pull request #${pr.number} actions`}
+                  aria-label={`拉取请求 #${pr.number} 的操作`}
                   onClick={(e) => {
                     e.stopPropagation();
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -1100,11 +1114,11 @@ export function Sidebar() {
         <Section
           {...section('remotes')}
           icon={<Cloud className="size-3.5" />}
-          title="Remotes"
+          title="远端"
           count={remoteBranches.length}
           action={
-            <Hint label="Add remote">
-              <Button variant="ghost" size="icon-sm" aria-label="Add remote" onClick={openAddRemote}>
+            <Hint label="添加远端">
+              <Button variant="ghost" size="icon-sm" aria-label="添加远端" onClick={openAddRemote}>
                 <Plus className="size-3.5" />
               </Button>
             </Hint>
@@ -1113,11 +1127,11 @@ export function Sidebar() {
           {remotes.length === 0 && !hasRemoteBranches && !repoRefreshing && (
             <EmptyCard
               icon={<Cloud />}
-              title="No remotes"
-              description="This repository lives only on this machine. Add a remote to push, pull and open pull requests."
+              title="无远端"
+              description="此仓库只存在于本机。添加远端即可推送、拉取并打开拉取请求。"
               action={
                 <Button variant="secondary" size="sm" className="w-full justify-center" onClick={openAddRemote}>
-                  <Plus className="size-3.5" /> Add remote
+                  <Plus className="size-3.5" /> 添加远端
                 </Button>
               }
             />
@@ -1137,12 +1151,12 @@ export function Sidebar() {
 
         <Section
           icon={<TagIcon className="size-3.5" />}
-          title="Tags"
+          title="标签"
           count={filteredTags.length}
           {...section('tags')}
           action={
-            <Hint label="New tag">
-              <Button variant="ghost" size="icon-sm" aria-label="New tag" onClick={() => openDialog('createTag')}>
+            <Hint label="新建标签">
+              <Button variant="ghost" size="icon-sm" aria-label="新建标签" onClick={() => openDialog('createTag')}>
                 <Plus className="size-3.5" />
               </Button>
             </Hint>
@@ -1151,11 +1165,11 @@ export function Sidebar() {
           {tags.length === 0 && !repoRefreshing && (
             <EmptyCard
               icon={<TagIcon />}
-              title="No tags yet"
-              description="Mark releases and milestones so they stand out in the graph."
+              title="还没有标签"
+              description="标记发布与里程碑，让它们在提交图中脱颖而出。"
               action={
                 <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => openDialog('createTag')}>
-                  <Plus className="size-3.5" /> New tag
+                  <Plus className="size-3.5" /> 新建标签
                 </Button>
               }
             />
@@ -1172,15 +1186,16 @@ export function Sidebar() {
             >
               <span
                 className="min-w-0 flex-1 truncate"
-                title={`${tag.message ?? tag.name} — click to show the commit, right-click for actions`}
+                title={`${tag.message ?? tag.name} — 点击显示该提交，右键查看更多操作`}
               >
                 {tag.name}
               </span>
+              <TagRemoteStatus name={tag.name} remoteName={tagRemote} />
               <Button
                 variant="ghost"
                 size="icon-sm"
                 className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                aria-label={`${tag.name} actions`}
+                aria-label={`标签 ${tag.name} 的操作`}
                 onClick={(e) => {
                   e.stopPropagation();
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -1196,12 +1211,12 @@ export function Sidebar() {
 
         <Section
           icon={<Archive className="size-3.5" />}
-          title="Stashes"
+          title="暂存列表"
           count={stashes.length}
           {...section('stashes')}
           action={
-            <Hint label="New stash">
-              <Button variant="ghost" size="icon-sm" aria-label="New stash" onClick={() => openDialog('createStash')}>
+            <Hint label="新建暂存">
+              <Button variant="ghost" size="icon-sm" aria-label="新建暂存" onClick={() => openDialog('createStash')}>
                 <Plus className="size-3.5" />
               </Button>
             </Hint>
@@ -1210,11 +1225,11 @@ export function Sidebar() {
           {stashes.length === 0 && !repoRefreshing && (
             <EmptyCard
               icon={<Archive />}
-              title="Nothing stashed"
-              description="Set changes aside without committing, then pop them back later."
+              title="没有暂存内容"
+              description="将更改暂放一边而不提交，稍后再取回。"
               action={
                 <Button variant="secondary" size="sm" className="w-full justify-center" onClick={() => openDialog('createStash')}>
-                  <Plus className="size-3.5" /> Stash changes
+                  <Plus className="size-3.5" /> 暂存更改
                 </Button>
               }
             />
@@ -1229,14 +1244,14 @@ export function Sidebar() {
                 setStashMenu({ x: e.clientX, y: e.clientY, stash });
               }}
             >
-              <span className="min-w-0 flex-1 truncate" title={`${stash.message} — click to preview, right-click for actions`}>
+              <span className="min-w-0 flex-1 truncate" title={`${stash.message} — 点击预览，右键查看更多操作`}>
                 {stash.message}
               </span>
               <Button
                 variant="ghost"
                 size="icon-sm"
                 className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                aria-label="Stash actions"
+                aria-label="暂存操作"
                 onClick={(e) => {
                   e.stopPropagation();
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -1252,7 +1267,7 @@ export function Sidebar() {
 
         {submodules.length > 0 && (
           <>
-          <Section {...section('submodules')} icon={<Boxes className="size-3.5" />} title="Submodules" count={submodules.length}>
+          <Section {...section('submodules')} icon={<Boxes className="size-3.5" />} title="子模块" count={submodules.length}>
             {submodules.map((sub) => (
               <div
                 key={sub.name}
@@ -1269,7 +1284,7 @@ export function Sidebar() {
                   variant="ghost"
                   size="icon-sm"
                   className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-                  aria-label={`${sub.name} actions`}
+                  aria-label={`子模块 ${sub.name} 的操作`}
                   onClick={(e) => {
                     e.stopPropagation();
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -1294,24 +1309,24 @@ export function Sidebar() {
           <DropdownMenuContent align="start" side="bottom">
             <DropdownMenuLabel className="max-w-64 truncate font-mono">{subMenu.sub.path}</DropdownMenuLabel>
             <DropdownMenuItem onClick={() => openSubmodule(subMenu.sub)}>
-              <FolderGit2 /> Open as repository
+              <FolderGit2 /> 作为仓库打开
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 const sub = subMenu.sub;
-                void act(`Update ${sub.name}`, () => ipc.submoduleUpdate(path, sub.name));
+                void act(`更新 ${sub.name}`, () => ipc.submoduleUpdate(path, sub.name));
               }}
             >
-              <ListRestart /> Update (checkout recorded commit)
+              <ListRestart /> 更新（检出记录的提交）
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(`${path}/${subMenu.sub.path}`);
-                toast.success('Path copied');
+                toast.success('路径已复制');
               }}
             >
-              <Copy /> Copy path
+              <Copy /> 复制路径
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1327,18 +1342,18 @@ export function Sidebar() {
               #{prMenu.pr.number} {prMenu.pr.title}
             </DropdownMenuLabel>
             <DropdownMenuItem onClick={() => checkoutPullRequest(prMenu.pr)}>
-              <Check /> Checkout
+              <Check /> 检出
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void openExternal(prMenu.pr.url)}>
-              <Cloud /> Open in browser
+              <Cloud /> 在浏览器中打开
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(prMenu.pr.url);
-                toast.success('URL copied');
+                toast.success('URL 已复制');
               }}
             >
-              <Copy /> Copy URL
+              <Copy /> 复制 URL
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1354,27 +1369,36 @@ export function Sidebar() {
             <DropdownMenuItem
               onClick={() => {
                 const tag = tagMenu.tag;
-                void act(`Checkout ${tag.name}`, () => ipc.checkoutDetached(path, tag.name), { kind: 'checkout' });
+                void act(`检出 ${tag.name}`, () => ipc.checkoutDetached(path, tag.name), { kind: 'checkout' });
               }}
             >
-              <Check /> Checkout (detached)
+              <Check /> 检出提交（游离状态）
             </DropdownMenuItem>
             <DropdownMenuItem
+              disabled={['synced', 'different'].includes(tagSummary(tagMenu.tag.name).status)}
               onClick={() => {
                 pushTag(tagMenu.tag.name);
               }}
             >
-              <Cloud /> Push to remote
+              <Cloud /> 推送到远端
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               destructive
               onClick={() => {
                 const tag = tagMenu.tag;
-                void act(`Delete tag ${tag.name}`, () => ipc.tagDelete(path, tag.name));
+                void (async () => {
+                  try {
+                    await ipc.tagDeleteSources(path, tag.name, tag.targetOid);
+                  } catch (error) {
+                    toast.error(`删除标签 ${tag.name} 失败：${(error as { message?: string }).message ?? error}`);
+                  } finally {
+                    if (useRepo.getState().repo?.path === path) await refreshAll();
+                  }
+                })().catch((error) => toast.error((error as { message?: string }).message ?? String(error)));
               }}
             >
-              <Trash2 /> Delete
+              <Trash2 /> 删除标签 {tagMenu.tag.name}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1390,28 +1414,28 @@ export function Sidebar() {
             <DropdownMenuItem
               onClick={() => {
                 const stash = stashMenu.stash;
-                void act('Apply stash', () => ipc.stashApply(path, stash.index));
+                void act('应用暂存', () => ipc.stashApply(path, stash.index));
               }}
             >
-              <Play /> Apply
+              <Play /> 应用暂存（保留）
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 const stash = stashMenu.stash;
-                void act('Pop stash', () => ipc.stashPop(path, stash.index));
+                void act('弹出暂存', () => ipc.stashPop(path, stash.index));
               }}
             >
-              <Undo2 /> Pop
+              <Undo2 /> 弹出暂存
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               destructive
               onClick={() => {
                 const stash = stashMenu.stash;
-                void act('Drop stash', () => ipc.stashDrop(path, stash.index));
+                void act('丢弃暂存', () => ipc.stashDrop(path, stash.index));
               }}
             >
-              <Trash2 /> Delete
+              <Trash2 /> 丢弃暂存
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1428,21 +1452,21 @@ export function Sidebar() {
               disabled={worktreeMenu.worktree.isCurrent || worktreeMenu.worktree.isMissing}
               onClick={() => openWorktree(worktreeMenu.worktree)}
             >
-              <FolderTree /> {worktreeMenu.worktree.isCurrent ? 'Open in this tab' : 'Switch to this worktree'}
+              <FolderTree /> {worktreeMenu.worktree.isCurrent ? '在此标签页中打开' : '切换到该工作树'}
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={worktreeMenu.worktree.isMissing}
               onClick={() => void ipc.revealPath(worktreeMenu.worktree.path)}
             >
-              <FolderOpen /> {isMac ? 'Reveal in Finder' : 'Show in file manager'}
+              <FolderOpen /> {isMac ? '在 Finder 中显示' : '在文件管理器中显示'}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(worktreeMenu.worktree.path);
-                toast.success('Path copied');
+                toast.success('路径已复制');
               }}
             >
-              <Copy /> Copy path
+              <Copy /> 复制路径
             </DropdownMenuItem>
             {!worktreeMenu.worktree.isMain && (
               <>
@@ -1450,11 +1474,11 @@ export function Sidebar() {
                 <DropdownMenuItem destructive onClick={() => void removeWorktree(worktreeMenu.worktree)}>
                   {worktreeMenu.worktree.isMissing ? (
                     <>
-                      <Eraser /> Forget missing worktree
+                      <Eraser /> 移除缺失工作树的记录
                     </>
                   ) : (
                     <>
-                      <Trash2 /> Remove worktree…
+                      <Trash2 /> 移除工作树…
                     </>
                   )}
                 </DropdownMenuItem>
@@ -1474,10 +1498,10 @@ export function Sidebar() {
             <DropdownMenuItem
               onClick={() => {
                 const r = remoteMenu.remote;
-                void act(`Fetch ${r.name}`, () => ipc.fetch(path, r.name, true, true));
+                void act(`获取 ${r.name}`, () => ipc.fetch(path, r.name, true, true));
               }}
             >
-              <ArrowDownToLine /> Fetch {remoteMenu.remote.name}
+              <ArrowDownToLine /> 获取 {remoteMenu.remote.name}
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={remoteWebUrl(remoteMenu.remote.url) === null}
@@ -1486,7 +1510,7 @@ export function Sidebar() {
                 if (url) void openExternal(url);
               }}
             >
-              <Globe /> Open in browser
+              <Globe /> 在浏览器中打开
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
@@ -1494,7 +1518,7 @@ export function Sidebar() {
                 setEditRemote({ original: r.name, name: r.name, url: r.url });
               }}
             >
-              <Pencil /> Edit remote…
+              <Pencil /> 编辑远端…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -1502,17 +1526,17 @@ export function Sidebar() {
               onClick={() => {
                 const r = remoteMenu.remote;
                 void confirmDialog({
-                  title: `Remove remote "${r.name}"?`,
+                  title: `移除远端 "${r.name}"?`,
                   description:
-                    'The remote and its remote-tracking branches are removed from this repository. Nothing is deleted on the server.',
-                  confirmLabel: 'Remove remote',
+                    '该远端及其远端跟踪分支将从本仓库移除，服务器上的内容不会被删除。',
+                  confirmLabel: '移除远端',
                   destructive: true,
                 }).then((ok) => {
-                  if (ok) void act(`Remove ${r.name}`, () => ipc.remoteRemove(path, r.name));
+                  if (ok) void act(`移除 ${r.name}`, () => ipc.remoteRemove(path, r.name));
                 });
               }}
             >
-              <Trash2 /> Remove remote…
+              <Trash2 /> 移除远端…
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1521,16 +1545,16 @@ export function Sidebar() {
       <Dialog open={editRemote !== null} onOpenChange={(o) => !o && setEditRemote(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editRemote?.original === null ? 'Add remote' : 'Edit remote'}</DialogTitle>
+            <DialogTitle>{editRemote?.original === null ? '添加远端' : '编辑远端'}</DialogTitle>
             <DialogDescription>
               {editRemote?.original === null
-                ? 'Name the remote and paste its URL. It is fetched right away so its branches show up here.'
-                : 'Rename the remote or point it at a different URL.'}
+                ? '输入远端名称与 URL。添加后会立即获取远端信息，并在此显示其分支。'
+                : '重命名远端或修改其 URL。'}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Name
+              名称
               <Input
                 value={editRemote?.name ?? ''}
                 onChange={(e) => setEditRemote((s) => (s ? { ...s, name: e.target.value } : s))}
@@ -1556,13 +1580,13 @@ export function Sidebar() {
           </div>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setEditRemote(null)}>
-              Cancel
+              取消
             </Button>
             <Button
               disabled={savingRemote || !editRemote?.name.trim() || !editRemote?.url.trim()}
               onClick={() => void submitEditRemote()}
             >
-              {editRemote?.original === null ? 'Add remote' : 'Save changes'}
+              {editRemote?.original === null ? '添加远端' : '保存更改'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1577,98 +1601,124 @@ export function Sidebar() {
             <DropdownMenuLabel className="max-w-64 truncate font-mono">{branchMenu.branch.name}</DropdownMenuLabel>
             {branchMenuHeld ? (
               <DropdownMenuItem onClick={() => openWorktree(branchMenuHeld)}>
-                <FolderTree /> Switch to worktree {branchMenuHeld.name}
+                <FolderTree /> 切换到工作树 {branchMenuHeld.name}
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
                 disabled={branchMenu.branch.isHead}
                 onClick={() =>
-                  void act(`Checkout ${branchMenu.branch.name}`, () => ipc.checkout(path, branchMenu.branch.name), {
+                  void act(`检出 ${branchMenu.branch.name}`, () => ipc.checkout(path, branchMenu.branch.name), {
                     kind: 'checkout',
                   })
                 }
               >
-                <Check /> Checkout
+                <Check /> 检出
               </DropdownMenuItem>
             )}
             {!branchMenu.branch.isHead && !branchMenuHeld && (
               <DropdownMenuItem onClick={() => openDialog('createWorktree', { branch: branchMenu.branch.name })}>
-                <FolderTree /> Open in new worktree…
+                <FolderTree /> 在新工作树中打开…
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
               disabled={branchMenu.branch.isHead}
               onClick={() =>
-                void act(`Merge ${branchMenu.branch.name}`, () => ipc.merge(path, branchMenu.branch.name, true), {
+                void act(`合并 ${branchMenu.branch.name}`, () => ipc.merge(path, branchMenu.branch.name, true), {
                   kind: 'merge',
                 })
               }
             >
-              <GitMerge /> Merge into current
+              <GitMerge /> 将 {branchMenu.branch.name} 合并到 {repo?.headBranch ?? '当前分支'}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={branchMenu.branch.isHead || branchMenuFf !== true}
-              onClick={() =>
-                void act(`Fast-forward to ${branchMenu.branch.name}`, () => ipc.merge(path, branchMenu.branch.name, false), {
-                  kind: 'merge',
-                })
-              }
-            >
-              <FastForward /> Fast-forward current to this
-            </DropdownMenuItem>
+            {branchMenuFf?.head === currentBranch && branchMenuFf?.source === branchMenuSource && branchMenuFf.current && (
+              <DropdownMenuItem
+                onClick={() =>
+                  void act(`将 ${currentBranch} 快进到 ${branchMenu.branch.name}`, () => ipc.fastForward(path, currentBranch!, branchMenuSource!), {
+                    kind: 'merge',
+                  })
+                }
+              >
+                <FastForward /> 将 {currentBranch} 快进到 {branchMenu.branch.name}
+              </DropdownMenuItem>
+            )}
+            {!branchMenu.branch.isRemote && !branchMenuHeld &&
+              branchMenuFf?.head === currentBranch && branchMenuFf?.source === branchMenuSource && branchMenuFf.selected && (
+              <DropdownMenuItem
+                onClick={() => void act(`将 ${branchMenu.branch.name} 快进到 ${currentBranch}`, () => ipc.fastForward(path, branchMenu.branch.name, currentBranch!))}
+              >
+                <FastForward /> 将 {branchMenu.branch.name} 快进到 {currentBranch}
+              </DropdownMenuItem>
+            )}
             {!branchMenu.branch.isRemote && (
               <DropdownMenuItem
                 disabled={branchMenu.branch.isHead}
                 onClick={() =>
-                  void act(`Rebase onto ${branchMenu.branch.name}`, () => ipc.rebase(path, branchMenu.branch.name), {
+                  void act(`变基到 ${branchMenu.branch.name}`, () => ipc.rebase(path, branchMenu.branch.name), {
                     kind: 'rebase',
                   })
                 }
               >
-                <ListRestart /> Rebase current onto this
+                <ListRestart /> 变基 {repo?.headBranch ?? '当前分支'} 于 {branchMenu.branch.name}
               </DropdownMenuItem>
             )}
-            {!branchMenu.branch.isRemote && (
+            {!branchMenu.branch.isRemote &&
+              (!branchMenu.branch.upstream || branchMenu.branch.ahead > 0 || branchMenu.branch.behind > 0) && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   disabled={!branchMenu.branch.upstream}
                   onClick={() =>
-                    void act(`Pull ${branchMenu.branch.name}`, () => ipc.pullBranch(path, branchMenu.branch.name))
+                    void act(`拉取 ${branchMenu.branch.name}`, () => ipc.pullBranch(path, branchMenu.branch.name))
                   }
                 >
-                  <ArrowDownToLine /> Pull
+                  <ArrowDownToLine /> 拉取
                   {branchMenu.branch.behind > 0 && <Badge tone="info">↓{capCount(branchMenu.branch.behind)}</Badge>}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => pushBranch(branchMenu.branch.name)}
                 >
-                  <ArrowUpFromLine /> Push
+                  <ArrowUpFromLine /> 推送
                   {branchMenu.branch.ahead > 0 && <Badge tone="primary">↑{capCount(branchMenu.branch.ahead)}</Badge>}
                 </DropdownMenuItem>
               </>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openDialog('createBranch', branchMenu.branch.targetOid)}>
-              <GitBranchPlus /> Create branch here…
+              <GitBranchPlus /> 在此处新建分支…
             </DropdownMenuItem>
+            {isStaleRemote(branchMenu.branch) && (
+              <DropdownMenuItem
+                destructive
+                title="仅删除本地远程跟踪引用，不删除本地分支或远端分支"
+                onClick={() => void act(
+                  '删除远程跟踪引用',
+                  async () => {
+                    const result = await ipc.deleteStaleRemoteRef(path, `refs/remotes/${branchMenu.branch.name}`, branchMenu.branch.targetOid);
+                    if (useRepo.getState().repo?.path === path) await useRepo.getState().checkStaleRemoteRefs();
+                    return result;
+                  },
+                )}
+              >
+                <Trash2 /> 删除远程跟踪引用
+              </DropdownMenuItem>
+            )}
             {!branchMenu.branch.isRemote && (
               <>
                 <DropdownMenuItem onClick={() => openDialog('rename', branchMenu.branch.name)}>
-                  <Pencil /> Rename…
+                  <Pencil /> 重命名 {branchMenu.branch.name}…
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   destructive
                   disabled={branchMenu.branch.isHead}
                   onClick={() =>
                     void act(
-                      `Delete branch ${branchMenu.branch.name}`,
+                      `删除分支 ${branchMenu.branch.name}`,
                       () => ipc.deleteBranch(path, branchMenu.branch.name, false),
                       { kind: 'branchDelete', extra: { branch: branchMenu.branch.name, oid: branchMenu.branch.targetOid } },
                     )
                   }
                 >
-                  <Trash2 /> Delete
+                  <Trash2 /> 删除 {branchMenu.branch.name}
                 </DropdownMenuItem>
               </>
             )}
@@ -1690,8 +1740,8 @@ export function Sidebar() {
             </DialogTitle>
             <DialogDescription>
               {dropAction && useRepo.getState().repo?.headBranch !== dropAction.target
-                ? `${dropAction.target} will be checked out first when merging.`
-                : 'Choose what to do with these branches.'}
+                ? `合并时将先检出 ${dropAction.target}。`
+                : '选择要对这些分支执行的操作。'}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
@@ -1702,10 +1752,10 @@ export function Sidebar() {
               <GitMerge className="shrink-0" />
               <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
                 <span className="max-w-full truncate">
-                  Merge {dropAction?.source} into {dropAction?.target}
+                  将 {dropAction?.source} 合并到 {dropAction?.target}
                 </span>
                 <span className="text-[11px] font-normal opacity-75">
-                  Records a merge commit on {dropAction?.target}
+                  在 {dropAction?.target} 上创建合并提交
                 </span>
               </span>
             </Button>
@@ -1718,10 +1768,10 @@ export function Sidebar() {
                 <FastForward className="shrink-0" />
                 <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
                   <span className="max-w-full truncate">
-                    Fast-forward {dropAction.target} to {dropAction.source}
+                    将 {dropAction.target} 快进到 {dropAction.source}
                   </span>
                   <span className="text-[11px] font-normal text-muted">
-                    Moves the branch pointer without creating a merge commit
+                    移动分支指针，不创建合并提交
                   </span>
                 </span>
               </Button>
@@ -1735,10 +1785,10 @@ export function Sidebar() {
                 <ListRestart className="shrink-0" />
                 <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
                   <span className="max-w-full truncate">
-                    Rebase {dropAction.source} onto {dropAction.target}
+                    变基 {dropAction.source} 于 {dropAction.target}
                   </span>
                   <span className="text-[11px] font-normal text-muted">
-                    Replays {dropAction.source}'s commits on top of {dropAction.target} — rewrites history
+                    重放 {dropAction.source} 在 {dropAction.target} 之上的提交——这会重写历史
                   </span>
                 </span>
               </Button>
@@ -1746,7 +1796,7 @@ export function Sidebar() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setDropAction(null)}>
-              Cancel
+              取消
             </Button>
           </DialogFooter>
         </DialogContent>

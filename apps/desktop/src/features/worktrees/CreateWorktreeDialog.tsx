@@ -132,9 +132,9 @@ export function CreateWorktreeDialog() {
         base: mode === 'new' ? baseOid : null,
       });
       setWorktreeRoot(parentDirectory(created));
-      toast.success(`Worktree ready · ${basename(created)}`, {
+      toast.success(`工作树已就绪 · ${basename(created)}`, {
         description:
-          'Ignored files such as node_modules are not copied. Run your install step in its terminal when you need it.',
+          'node_modules 等被忽略的文件不会被复制。需要时请在其终端中运行安装步骤。',
       });
       closeDialog();
       if (openAfter) {
@@ -143,14 +143,14 @@ export function CreateWorktreeDialog() {
         await refresh();
       }
     } catch (error) {
-      toastActionError('Could not create worktree', error);
+      toastActionError('无法创建工作树', error);
     } finally {
       setBusy(false);
     }
   };
 
   const browse = async () => {
-    const dir = await pickDirectory('Choose where to create the worktree');
+    const dir = await pickDirectory('选择工作树的创建位置');
     if (!dir) return;
     directoryTouched.current = true;
     setDirectory(suggestWorktreePath(dir, repoName, effectiveBranch || 'new'));
@@ -158,7 +158,7 @@ export function CreateWorktreeDialog() {
 
   const baseLabel = baseOid
     ? `${baseOid.slice(0, 8)}${baseSummary ? ` · ${baseSummary}` : ''}`
-    : repo?.headBranch ?? 'the current HEAD';
+    : repo?.headBranch ?? '当前 HEAD';
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && closeDialog()}>
@@ -166,25 +166,25 @@ export function CreateWorktreeDialog() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FolderTree className="size-4 text-primary" />
-            New worktree
+            新建工作树
           </DialogTitle>
           <DialogDescription>
-            A second folder for this repository with its own checked-out branch. Work on two
-            things at once without stashing, and keep every commit in the same history.
+            该仓库的第二个文件夹，检出独立的分支，无需暂存即可同时处理
+            多件事，所有提交保留在同一历史中。
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
           <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="new">New branch</TabsTrigger>
-              <TabsTrigger value="existing">Existing branch</TabsTrigger>
+              <TabsTrigger value="new">新建分支</TabsTrigger>
+              <TabsTrigger value="existing">已有分支</TabsTrigger>
             </TabsList>
           </Tabs>
 
           {mode === 'new' ? (
             <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Branch name
+              分支名
               <Input
                 autoFocus
                 placeholder="feature/parallel-task"
@@ -196,20 +196,20 @@ export function CreateWorktreeDialog() {
                 className="font-mono"
               />
               <span className="text-[11px] text-faint [overflow-wrap:anywhere]">
-                Starts from {baseLabel}.
+                起始于 {baseLabel}。
               </span>
             </label>
           ) : (
             <label className="flex flex-col gap-1.5 text-xs text-muted">
-              Branch
+              分支
               <Select value={existingBranch} onValueChange={setExistingBranch}>
                 <SelectTrigger className="h-9 font-mono">
-                  <SelectValue placeholder="Choose a branch" />
+                  <SelectValue placeholder="选择分支" />
                 </SelectTrigger>
                 <SelectContent>
                   {availableBranches.length === 0 && (
                     <div className="px-2 py-1.5 text-xs text-faint">
-                      Every branch is already checked out somewhere.
+                      每个分支都已在某处检出。
                     </div>
                   )}
                   {availableBranches.map((b) => (
@@ -221,7 +221,7 @@ export function CreateWorktreeDialog() {
                 </SelectContent>
               </Select>
               <span className="text-[11px] text-faint">
-                Branches already open in a worktree are not listed; git allows one folder per branch.
+                已在工作树中打开的分支不会列出；git 每个分支只允许一个文件夹。
               </span>
             </label>
           )}
@@ -241,12 +241,12 @@ export function CreateWorktreeDialog() {
                 placeholder="/path/to/new-folder"
                 className="font-mono"
               />
-              <Button variant="secondary" size="icon" aria-label="Browse for a parent folder" onClick={() => void browse()}>
+              <Button variant="secondary" size="icon" aria-label="浏览父文件夹" onClick={() => void browse()}>
                 <FolderOpen />
               </Button>
             </div>
             <span className="text-[11px] text-faint">
-              Created next to the repository by default. The folder must not exist yet.
+              默认创建在仓库旁边；该文件夹必须尚不存在。
             </span>
           </label>
 
@@ -258,7 +258,7 @@ export function CreateWorktreeDialog() {
 
         <DialogFooter>
           <Button variant="ghost" onClick={closeDialog}>
-            Cancel
+            取消
           </Button>
           <Button disabled={!canSubmit} onClick={() => void submit()} className={cn(busy && 'gap-2')}>
             {busy ? <Spinner className="text-primary-foreground" /> : null}

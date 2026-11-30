@@ -354,12 +354,12 @@ pub async fn read_file(path: String, file: String) -> AppResult<String> {
         let meta = std::fs::metadata(&full)?;
         if meta.len() > MAX_EDITABLE_BYTES {
             return Err(crate::error::AppError::other(
-                "file is larger than 5 MB — open it in an external editor",
+                "文件超过 5 MB——请在外部编辑器中打开",
             ));
         }
         let bytes = std::fs::read(&full)?;
         String::from_utf8(bytes)
-            .map_err(|_| crate::error::AppError::other("file is not valid UTF-8 text"))
+            .map_err(|_| crate::error::AppError::other("文件不是有效的 UTF-8 文本"))
     })
     .await
 }
@@ -394,7 +394,7 @@ pub async fn open_path(path: String) -> AppResult<()> {
             }
         }?;
         if !status.success() {
-            return Err(crate::error::AppError::other("could not open path"));
+            return Err(crate::error::AppError::other("无法打开路径"));
         }
         Ok(())
     })
@@ -609,6 +609,16 @@ pub async fn checkout_detached(app: AppHandle, path: String, rev: String) -> App
 }
 
 #[tauri::command]
+pub async fn branch_fast_forward(
+    path: String,
+    target: String,
+    source: String,
+) -> AppResult<OpOutcome> {
+    blocking(move || submodule::synced(&path, || branch::fast_forward(&path, &target, &source)))
+        .await
+}
+
+#[tauri::command]
 pub async fn branch_merge(
     app: AppHandle,
     path: String,
@@ -720,6 +730,25 @@ pub async fn remote_edit(
 #[tauri::command]
 pub async fn remote_remove(path: String, name: String) -> AppResult<()> {
     blocking(move || remote::remove(&path, &name)).await
+}
+
+#[tauri::command]
+pub async fn remote_ref_status(path: String, remote: String) -> AppResult<remote::RemoteRefStatus> {
+    blocking(move || remote::ref_status(&path, &remote)).await
+}
+
+#[tauri::command]
+pub async fn remote_stale_refs(path: String, remote: String) -> AppResult<Vec<String>> {
+    blocking(move || remote::stale_refs(&path, &remote)).await
+}
+
+#[tauri::command]
+pub async fn remote_delete_stale_ref(
+    path: String,
+    refName: String,
+    expectedOid: String,
+) -> AppResult<OpOutcome> {
+    blocking(move || remote::delete_stale_ref(&path, &refName, &expectedOid)).await
 }
 
 #[tauri::command]
@@ -835,6 +864,11 @@ pub async fn remote_push_tag(
 }
 
 #[tauri::command]
+pub async fn remote_delete_tag(path: String, remote: String, tag: String) -> AppResult<OpOutcome> {
+    blocking(move || remote::delete_remote_tag(&path, &remote, &tag)).await
+}
+
+#[tauri::command]
 pub async fn stash_list(path: String) -> AppResult<Vec<StashInfo>> {
     blocking(move || misc::stash_list(&path)).await
 }
@@ -908,6 +942,11 @@ pub async fn tag_create(
 #[tauri::command]
 pub async fn tag_delete(path: String, name: String) -> AppResult<()> {
     blocking(move || misc::tag_delete(&path, &name)).await
+}
+
+#[tauri::command]
+pub async fn tag_delete_sources(path: String, name: String, oid: String) -> AppResult<OpOutcome> {
+    blocking(move || remote::tag_delete_sources(&path, &name, &oid)).await
 }
 
 #[tauri::command]

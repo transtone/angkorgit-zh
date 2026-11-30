@@ -74,12 +74,13 @@ export interface CommitInfo {
   isHead: boolean;
 }
 
-export type RefKind = 'localBranch' | 'remoteBranch' | 'tag' | 'head' | 'stash';
+export type RefKind = 'localBranch' | 'remoteBranch' | 'tag' | 'remoteTag' | 'head' | 'stash';
 
 export interface RefInfo {
   kind: RefKind;
   name: string;
   shorthand: string;
+  remote?: string;
 }
 
 export interface BranchInfo {
@@ -95,8 +96,17 @@ export interface BranchInfo {
 export interface TagInfo {
   name: string;
   targetOid: string;
+  /** Direct tag reference OID, before peeling annotated tags. */
+  refOid?: string;
   message: string | null;
   isAnnotated: boolean;
+}
+
+export type TagRemoteState = 'synced' | 'localOnly' | 'different';
+
+export interface RemoteRefStatus {
+  staleRefs: string[];
+  tags: { name: string; status: TagRemoteState }[];
 }
 
 export interface StashInfo {

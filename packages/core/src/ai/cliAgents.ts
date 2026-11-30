@@ -115,13 +115,13 @@ export function cliAgentProvider(config: AiConfig, run: CliRunner): AiProvider {
     if (result.status !== 0) {
       const detail = cleanCliOutput(result.stderr || result.stdout).slice(0, 300);
       throw new AiError(
-        `${spec.label} exited with code ${result.status}${detail ? `: ${detail}` : ''}`,
+        `${spec.label} 以代码 ${result.status} 退出${detail ? `: ${detail}` : ''}`,
         spec.id,
         result.status,
       );
     }
     const text = cleanCliOutput(result.output || result.stdout);
-    if (!text) throw new AiError(`${spec.label} returned no output`, spec.id);
+    if (!text) throw new AiError(`${spec.label} 未返回任何输出`, spec.id);
     return { text, model: config.model || spec.label, provider: spec.id };
   };
 

@@ -174,8 +174,8 @@ function ImageDiff({ diff }: { diff: FileDiff }) {
     return (
       <PaneEmpty
         icon={<ImageOff />}
-        title="Image unavailable"
-        description="The contents could not be loaded."
+        title="图片不可用"
+        description="无法加载内容。"
       />
     );
   }
@@ -184,14 +184,14 @@ function ImageDiff({ diff }: { diff: FileDiff }) {
     <div className="flex gap-4 p-4">
       {diff.oldImage && (
         <figure className="flex-1 rounded-lg border border-danger/40 bg-surface p-3 text-center">
-          <img src={`data:${mime};base64,${diff.oldImage}`} alt="Previous version" className="mx-auto max-h-72 max-w-full" />
-          <figcaption className="mt-2 text-xs text-danger">Before</figcaption>
+          <img src={`data:${mime};base64,${diff.oldImage}`} alt="上一个版本" className="mx-auto max-h-72 max-w-full" />
+          <figcaption className="mt-2 text-xs text-danger">变更前</figcaption>
         </figure>
       )}
       {diff.newImage && (
         <figure className="flex-1 rounded-lg border border-success/40 bg-surface p-3 text-center">
-          <img src={`data:${mime};base64,${diff.newImage}`} alt="New version" className="mx-auto max-h-72 max-w-full" />
-          <figcaption className="mt-2 text-xs text-success">After</figcaption>
+          <img src={`data:${mime};base64,${diff.newImage}`} alt="新版本" className="mx-auto max-h-72 max-w-full" />
+          <figcaption className="mt-2 text-xs text-success">变更后</figcaption>
         </figure>
       )}
     </div>
@@ -233,8 +233,8 @@ export function DiffViewer({
     return (
       <PaneEmpty
         icon={<FileText />}
-        title="Binary file"
-        description="There is no text diff for this file."
+        title="二进制文件"
+        description="此文件没有文本 diff。"
       />
     );
   }
@@ -242,8 +242,8 @@ export function DiffViewer({
     return (
       <PaneEmpty
         icon={<FileText />}
-        title="No changes"
-        description="This revision matches the previous one."
+        title="无更改"
+        description="此版本与上一个相同。"
       />
     );
   }

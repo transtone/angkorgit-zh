@@ -36,7 +36,7 @@ pub(crate) fn signing_config(repo: &Repository) -> AppResult<Option<SigningConfi
         Some("ssh") => SigningFormat::Ssh,
         Some(other) => {
             return Err(AppError::other(format!(
-                "commit signing with gpg.format={other} is not supported — use ssh or openpgp"
+                "不支持 gpg.format={other} 的提交签名——请使用 ssh 或 openpgp"
             )))
         }
     };
@@ -45,7 +45,7 @@ pub(crate) fn signing_config(repo: &Repository) -> AppResult<Option<SigningConfi
         SigningFormat::Ssh => {
             if key.trim().is_empty() {
                 return Err(AppError::other(
-                    "commit.gpgSign is on with gpg.format=ssh, but user.signingKey is not set. \
+                    "commit.gpgSign 已开启且 gpg.format=ssh，但未设置 user.signingKey。 \
                      Point it at your SSH key (for example ~/.ssh/id_ed25519.pub).",
                 ));
             }
@@ -55,9 +55,7 @@ pub(crate) fn signing_config(repo: &Repository) -> AppResult<Option<SigningConfi
         SigningFormat::OpenPgp => {
             let key = if key.trim().is_empty() {
                 let sig = repo.signature().map_err(|_| {
-                    AppError::other(
-                        "commit signing needs user.signingKey or a configured git identity",
-                    )
+                    AppError::other("提交签名需要 user.signingKey 或已配置的 git 身份")
                 })?;
                 format!(
                     "{} <{}>",
@@ -101,7 +99,7 @@ pub(crate) fn create_commit(
     let buffer = repo.commit_create_buffer(author, committer, message, tree, parents)?;
     let content = buffer
         .as_str()
-        .ok_or_else(|| AppError::other("commit content is not valid UTF-8"))?
+        .ok_or_else(|| AppError::other("提交内容不是有效的 UTF-8"))?
         .to_string();
     let signature = sign_buffer(&config, &content)?;
     let oid = repo.commit_signed(&content, signature.trim_end(), None)?;
@@ -177,7 +175,7 @@ fn expand_home(path: &str) -> PathBuf {
 }
 
 const SSH_AGENT_HINT: &str =
-    "If the key has a passphrase, load it into ssh-agent (ssh-add) first — the app cannot prompt for it.";
+    "如果密钥有口令，请先将其载入 ssh-agent（ssh-add）——应用无法提示输入口令。";
 
 fn sign_with_ssh(config: &SigningConfig, content: &str) -> AppResult<String> {
     let mut cleanup = TempFiles(Vec::new());
@@ -191,7 +189,7 @@ fn sign_with_ssh(config: &SigningConfig, content: &str) -> AppResult<String> {
         let file = expand_home(&config.key);
         if !file.exists() {
             return Err(AppError::other(format!(
-                "the signing key {} does not exist — check user.signingKey",
+                "签名密钥 {} 不存在——请检查 user.signingKey",
                 file.display()
             )));
         }
@@ -215,13 +213,13 @@ fn sign_with_ssh(config: &SigningConfig, content: &str) -> AppResult<String> {
         .env("PATH", search_path(None));
     let captured = capture(command, "", SIGN_TIMEOUT).map_err(|e| {
         AppError::other(format!(
-            "{} could not sign the commit ({e}). {SSH_AGENT_HINT}",
+            "{} 无法签署提交（{e}）。{SSH_AGENT_HINT}",
             config.program
         ))
     })?;
     if captured.status != 0 {
         return Err(AppError::other(format!(
-            "{} refused to sign the commit: {}. {SSH_AGENT_HINT}",
+            "{} 拒绝签署提交：{}。{SSH_AGENT_HINT}",
             config.program,
             captured.stderr.trim()
         )));
@@ -244,8 +242,8 @@ fn sign_with_gpg(config: &SigningConfig, content: &str) -> AppResult<String> {
         .env("PATH", search_path(None));
     let captured = capture(command, content, SIGN_TIMEOUT).map_err(|e| {
         AppError::other(format!(
-            "{} could not sign the commit ({e}). If the key has a passphrase, gpg needs a \
-             graphical pinentry (for example pinentry-mac) — the app has no terminal to ask on.",
+            "{} 无法签署提交（{e}）。如果密钥有口令，gpg 需要 \
+             图形化 pinentry（例如 pinentry-mac）——应用没有可询问的终端。",
             config.program
         ))
     })?;
@@ -257,7 +255,7 @@ fn sign_with_gpg(config: &SigningConfig, content: &str) -> AppResult<String> {
             .collect::<Vec<_>>()
             .join(" ");
         return Err(AppError::other(format!(
-            "{} refused to sign the commit: {}. Check user.signingKey and that a graphical \
+            "{} 拒绝签署提交：{}。请检查 user.signingKey 并确认已配置图形化 \
              pinentry is configured.",
             config.program,
             detail.trim()

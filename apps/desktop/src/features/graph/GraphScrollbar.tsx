@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { cn } from '@angkorgit/design-system';
+import { useGraph } from './store';
 import { GRAPH_LANES_SELECTOR, GRAPH_NODE_SELECTOR, GRAPH_SCROLL_ATTR, stickyNodeShift } from './GraphRow';
 
 const THUMB_MIN = 24;
@@ -17,7 +18,7 @@ export function GraphScrollbar({
   width: number;
   resetKey: string;
 }) {
-  const offset = useRef(0);
+  const offset = useRef(useGraph.getState().scrollLeft);
   const thumbRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; offset: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -29,6 +30,9 @@ export function GraphScrollbar({
     (next: number) => {
       const clamped = Math.min(Math.max(0, next), overflow);
       offset.current = clamped;
+      if (useGraph.getState().lastPath === resetKey && useGraph.getState().scrollLeft !== clamped) {
+        useGraph.getState().setScrollLeft(clamped);
+      }
       const scroller = scrollRef.current;
       if (scroller) {
         scroller.setAttribute(GRAPH_SCROLL_ATTR, String(clamped));
@@ -47,14 +51,14 @@ export function GraphScrollbar({
         thumbRef.current.style.transform = `translateX(${overflow > 0 ? (clamped / overflow) * travel : 0}px)`;
       }
     },
-    [overflow, travel, scrollRef],
+    [overflow, travel, scrollRef, resetKey],
   );
 
   const appliedKey = useRef(resetKey);
   useLayoutEffect(() => {
     if (appliedKey.current !== resetKey) {
       appliedKey.current = resetKey;
-      offset.current = 0;
+      offset.current = useGraph.getState().scrollLeft;
     }
     apply(offset.current);
   });

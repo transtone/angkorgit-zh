@@ -194,8 +194,7 @@ fn is_supported(program: &str) -> bool {
 }
 
 pub(crate) fn capture(command: Command, stdin: &str, timeout: Duration) -> AppResult<Captured> {
-    let child =
-        spawn_piped(command).map_err(|e| AppError::other(format!("failed to launch: {e}")))?;
+    let child = spawn_piped(command).map_err(|e| AppError::other(format!("启动失败：{e}")))?;
     capture_child(child, stdin, timeout)
 }
 
@@ -960,7 +959,7 @@ fn temp_output_path() -> PathBuf {
 pub fn run(request: CliRunRequest) -> AppResult<CliRunResult> {
     if !is_supported(&request.program) {
         return Err(AppError::other(format!(
-            "{} is not a supported AI CLI",
+            "{} 不是受支持的 AI CLI",
             request.program
         )));
     }
@@ -1065,7 +1064,7 @@ mod tests {
         let path = search_path(None);
         let joined = path.to_string_lossy().to_string();
         for dir in [".opencode/bin", "pnpm", ".claude/local"] {
-            assert!(joined.contains(dir), "missing {dir} in {joined}");
+            assert!(joined.contains(dir), "{dir} 在 {joined} 中缺失");
         }
     }
 

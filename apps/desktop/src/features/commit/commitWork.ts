@@ -35,7 +35,7 @@ export const useCommitWork = create<CommitWorkState>((set) => ({
 
 function reportOutcome(outcome: CommitOutcome, done: string): void {
   if (outcome.hookWarning) {
-    toast.warning(`${done} without running hooks`, { description: outcome.hookWarning, duration: 12000 });
+    toast.warning(`${done}（未运行钩子）`, { description: outcome.hookWarning, duration: 12000 });
   } else {
     toast.success(done);
   }
@@ -46,21 +46,21 @@ export async function runCommit(request: CommitRequest, noVerify: boolean, hooks
   if (useCommitWork.getState().running[target]) return;
   useCommitWork.setState((s) => ({ running: { ...s.running, [target]: { hooks: hooksPresent && !noVerify } } }));
   const isCurrent = () => useRepo.getState().repo?.path === target;
-  const where = () => (isCurrent() ? '' : ` in ${basename(target)}`);
+  const where = () => (isCurrent() ? '' : `（${basename(target)}）`);
   const text = request.message.trim();
   try {
     await ensureRepoProfile(target);
     if (request.amend) {
-      reportOutcome(await ipc.amend(target, text ? text : null, noVerify), `Commit amended${where()}`);
+      reportOutcome(await ipc.amend(target, text ? text : null, noVerify), `已修订提交${where()}`);
     } else {
       const summary = text.split('\n')[0].slice(0, 50);
       const outcome = await useUndo.getState().tracked({
         path: target,
         kind: 'commit',
-        label: `commit "${summary}"`,
+        label: `提交“${summary}”`,
         action: () => ipc.commit(target, text, noVerify),
       });
-      reportOutcome(outcome, `Committed${where()}`);
+      reportOutcome(outcome, `已提交${where()}`);
     }
     const drafts = useCommitDraft.getState();
     if ((drafts.drafts[target] ?? '') === request.message) drafts.setDraft(target, '');
@@ -78,7 +78,7 @@ export async function runCommit(request: CommitRequest, noVerify: boolean, hooks
         retry: () => void runCommit(request, true, hooksPresent),
       });
     } else {
-      toastActionError(`Commit failed${where()}`, error);
+      toastActionError(`提交失败${where()}`, error);
     }
   } finally {
     useCommitWork.setState((s) => {

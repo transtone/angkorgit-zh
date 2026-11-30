@@ -1,57 +1,63 @@
-# Development Guide
+# 开发指南
 
-## Prerequisites
+## 环境要求
 
-- Node 20+ and pnpm 10+ (`corepack enable` — the repo pins the exact version via `packageManager`)
-- Rust stable via [rustup](https://rustup.rs)
-- Tauri v2 system dependencies — see the [official list](https://v2.tauri.app/start/prerequisites/):
-  - **macOS**: Xcode command line tools
-  - **Linux**: `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev`
-  - **Windows**: WebView2 (preinstalled on Win 11), MSVC build tools, and Perl on `PATH` (e.g. [Strawberry Perl](https://strawberryperl.com/)) — libssh2 is built against the vendored OpenSSL on Windows, whose build script needs it
+- Node 20+ 与 Bun 1.4.4；仓库通过 `packageManager` 固定 Bun 版本。使用 `bun.lock` 锁定依赖，安装脚本信任名单在 `trustedDependencies`。
+- 通过 [rustup](https://rustup.rs) 安装 Rust stable。
+- Tauri v2 系统依赖，详见[官方清单](https://v2.tauri.app/start/prerequisites/)：
+  - **macOS**：Xcode 命令行工具。
+  - **Linux**：`libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev`。
+  - **Windows**：WebView2（Win 11 已预装）、MSVC 构建工具，以及加入 `PATH` 的原生 Windows Perl（例如 [Strawberry Perl](https://strawberryperl.com/)）。
 
-## Everyday commands
+从上游 0.15.0 起，Windows 的 libssh2 改用随源码构建的 OpenSSL，以支持 ed25519 和 ECDSA 主机密钥。构建 OpenSSL 需要 Perl；安装已构建的应用不需要额外安装 Perl。不要把 Git Bash 内的 Cygwin Perl 当作原生 Windows Perl。
 
-| Command | What it does |
+## 常用命令
+
+| 命令 | 用途 |
 | --- | --- |
-| `pnpm install` | install all workspace deps |
-| `pnpm icons` | generate placeholder app icons (required once before `tauri dev`) |
-| `pnpm tauri:dev` | run the full desktop app (Vite + Rust, hot reload both sides) |
-| `pnpm dev` | frontend only, in the browser, on the built-in **demo dataset** |
-| `pnpm typecheck` | TypeScript across all packages |
-| `pnpm test` / `pnpm test:watch` | unit tests (Vitest) |
-| `pnpm test:e2e` | Playwright against demo mode |
-| `cd apps/desktop/src-tauri && cargo test` | git engine integration tests (real temp repos) |
-| `pnpm tauri:build` | production bundles (.dmg/.msi/.deb/.AppImage) |
-| `pnpm release:mac` | build, then open the folder containing the .dmg |
-| `pnpm install:mac` | copy the built AngKorGit.app into /Applications and launch it |
-| `pnpm website` | dev-server the marketing site (http://localhost:4321/) |
-| `pnpm website:build` / `pnpm website:preview` | build / preview the static site |
-| `pnpm website:images` | regenerate WebP screenshots + og.png from `docs/assets` |
+| `bun install --frozen-lockfile` | 按锁文件安装工作区依赖 |
+| `bun run icons` | 生成占位图标；已有正式图标时不必执行 |
+| `bun run tauri:dev` | 启动完整桌面应用，前端与 Rust 均支持热重载 |
+| `bun run dev` | 在浏览器中运行前端，使用内置演示数据 |
+| `bun run check:copy` / `bun run check:dict` | 检查中英文混排与词典格式 |
+| `bun run typecheck` | 检查各包的 TypeScript 类型 |
+| `bun run test` / `bun run test:watch` | 运行单元测试或持续测试 |
+| `bun run test:e2e` | 使用 Playwright 验证演示模式 |
+| `cd apps/desktop/src-tauri && cargo test` | 在临时仓库中运行 Rust 引擎测试 |
+| `bun run tauri:build` | 构建当前系统的正式安装包 |
+| `bun run release:mac` | 在 macOS 上构建并打开 DMG 目录 |
+| `bun run install:mac` | 在 macOS 上替换 `/Applications/AngKorGit.app` 并启动；会覆盖已有应用 |
+| `bun run website` | 启动网站开发服务器，默认地址为 `http://localhost:4321/` |
+| `bun run website:build` / `bun run website:preview` | 构建或预览静态网站 |
+| `bun run website:images` | 从 `docs/assets` 重新生成 WebP 截图与 `og.png` |
 
-## Demo mode
+## 演示模式
 
-`src/core/ipc.ts` detects whether it runs inside Tauri. Outside (plain browser), every command is answered by `src/core/demo.ts` — a deterministic 400-commit synthetic repository with branches, merges, a dirty working copy and a conflict sample. Use it for all UI work; it is also what CI's Playwright job tests.
+`apps/desktop/src/core/ipc.ts` 检测是否运行在 Tauri 内。纯浏览器模式下，命令由 `apps/desktop/src/core/demo.ts` 应答，使用包含 400 次提交、分支、合并、工作副本改动与冲突的固定演示数据。CI 中的 Playwright 也验证这一模式；它不替代真实 Rust 引擎测试。
 
-## Working on the Rust engine
+## Rust 引擎开发
 
-The engine lives in `apps/desktop/src-tauri/src/core/`, one module per domain area. Conventions:
+引擎位于 `apps/desktop/src-tauri/src/core/`，每个领域一个模块。
 
-- Commands (`commands.rs`) stay thin — parse args, call `core::*`, return serde types.
-- Everything blocking goes through the `blocking()` helper (`spawn_blocking`).
-- Every operation that can leave the repo mid-state (merge, rebase, cherry-pick) returns an `OpOutcome` with `status: "conflicts"` rather than an error.
-- Add integration coverage in `tests/git_engine.rs` for every new engine function — tests create real repositories in a temp dir.
+- 命令层 `apps/desktop/src-tauri/src/commands.rs` 保持轻薄：解析参数、调用领域函数、返回可序列化类型。
+- 阻塞操作经过 `blocking()` 辅助函数和 `spawn_blocking`。
+- 合并、变基、拣选等操作遇到冲突时，返回带 `status: "conflicts"` 的 `OpOutcome`。
+- 新增引擎函数应在 `apps/desktop/src-tauri/tests/git_engine.rs` 中补充使用真实临时仓库的测试。
+- 中文错误消息与测试断言必须同步维护，避免仍按英文片段断言。
 
-## Adding an AI provider
+## 新增 AI 提供方
 
-1. Implement the adapter in `packages/core/src/ai/providers.ts` (one function, ~40 lines).
-2. Register it in `createAiProvider` and `AI_PROVIDER_PRESETS`.
-3. Done — settings UI, capabilities and transport pick it up automatically.
+1. 在 `packages/core/src/ai/providers.ts` 中实现适配器。
+2. 在 `createAiProvider` 与 `AI_PROVIDER_PRESETS` 中注册。
+3. 验证设置界面、能力声明与传输层。
 
 Installed AI-CLI agents (Claude Code, GitHub Copilot CLI, Codex, Gemini CLI,
 OpenCode, Antigravity, Cursor CLI) follow a different path: add the agent's argv/stdin shape
 in `packages/core/src/ai/cliAgents.ts` and its binary to the allowlist in
 `apps/desktop/src-tauri/src/ai_cli.rs`.
 
-## Release
+## 中文版发布
 
-Tag `v*` and push: `.github/workflows/release.yml` builds macOS (universal), Windows and Linux bundles via `tauri-action` and attaches them to a draft GitHub release.
+本仓库不采用上游“推送标签即发布”的流程。先通过 PR 完成同步、汉化与 CI，再手动运行 `.github/workflows/release-zh.yml`。版本号必须已更新，验证通过后才构建 Windows NSIS/MSI 安装包、生成自动更新签名及 `latest.json`。
+
+具体步骤与人工维护范围见 [docs/Localization.md](Localization.md)。发布 PR 应保留合并提交，使上游提交仍为主分支祖先；不要用压缩合并丢失同步关系。

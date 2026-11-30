@@ -3,24 +3,24 @@ import { SITE } from '../lib/site';
 
 const qa = [
   {
-    q: 'AngKorGit or Angkor Git?',
-    a: 'One word, AngKorGit. People also write Angkor Git, angkorgit or GitAngkor, and they all mean this app. angkorgit.app is the only official site, and the code lives on GitHub under cheat2001/angkorgit.',
+    q: 'AngKorGit 还是 Angkor Git？',
+    a: '一个词，AngKorGit。也有人写作 Angkor Git、angkorgit 或 GitAngkor，指的都是这个应用。angkorgit.app 是唯一的官方网站，代码托管在 GitHub 的 cheat2001/angkorgit 仓库。',
   },
   {
-    q: 'Is it really free?',
-    a: 'Yes. MIT licensed, the whole source is on GitHub, and there is no paid tier hiding behind a feature. If it saves you time and you feel like it, there is a coffee link in the footer.',
+    q: '它真的免费吗？',
+    a: '是的。MIT 许可，全部源代码都在 GitHub 上，没有任何隐藏在功能背后的付费层级。如果它为你节省了时间，页脚还有一个咖啡链接。',
   },
   {
-    q: 'Why does macOS warn me on first launch?',
-    a: "The build isn't signed with an Apple developer certificate yet, so Gatekeeper asks once. Right-click and Open, or install through Homebrew, which clears the flag for you. After that the updater handles new versions and verifies each one with a signature.",
+    q: '为什么 macOS 在首次启动时警告我？',
+    a: "构建目前还没有用 Apple 开发者证书签名，所以 Gatekeeper 会询问一次。右键点击并选择“打开”，或通过 Homebrew 安装，它会自动清除该标记。之后更新器会接管新版本，并逐一用签名验证。",
   },
   {
-    q: 'Does it send anything anywhere?',
-    a: 'No telemetry, no crash reporting, no account. The only network traffic is git itself, the update check against GitHub releases, and whatever AI provider you choose to enable.',
+    q: '它会把任何数据发送出去吗？',
+    a: '无遥测、无崩溃报告、无需账户。唯一的网络流量是 git 本身、针对 GitHub releases 的更新检查，以及你选择启用的 AI 提供方。',
   },
   {
-    q: 'How does it compare to GitKraken or Fork?',
-    a: 'Faster to open, lighter, and narrower on purpose. GitKraken took the workflow ideas further than anyone and I learned from it, but I wanted the twenty-five features that matter rather than the hundred. Fork is closer in spirit, though it is not open source and not on Linux.',
+    q: '它与 GitKraken 或 Fork 相比如何？',
+    a: '打开更快、更轻，而且刻意做得更克制。GitKraken 把工作流理念推得比任何人都远，我从它那里学到很多，但我想要的是真正要紧的二十五个功能，而不是一百个。Fork 在精神上更接近，但它不是开源的，也没有 Linux 版。',
   },
 ];
 
@@ -41,10 +41,10 @@ const faqLd = {
   <div class="container-site rail-offset">
     <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <div data-reveal>
-        <p class="font-mono text-xs uppercase tracking-[0.18em] text-faint">Questions</p>
-        <h2 class="display mt-3 text-3xl leading-[1.05] sm:text-4xl">Things people ask me</h2>
+        <p class="font-mono text-xs uppercase tracking-[0.18em] text-faint">常见问题</p>
+        <h2 class="display mt-3 text-3xl leading-[1.05] sm:text-4xl">大家常问的问题</h2>
         <p class="mt-4 text-[15px] leading-relaxed text-muted">
-          Anything else, <a href={`${SITE.repo}/issues`} class="link-underline text-foreground">open an issue</a>. I read them all.
+          还有其他问题，<a href={`${SITE.repo}/issues`} class="link-underline text-foreground">开一个 issue</a>，我都会读。
         </p>
       </div>
       <dl class="divide-y divide-border-subtle" data-reveal style={{ '--reveal-delay': '100ms' }}>

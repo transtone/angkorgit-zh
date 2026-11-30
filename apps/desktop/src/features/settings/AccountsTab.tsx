@@ -57,7 +57,7 @@ const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
     tokenPage: () => 'https://github.com/settings/tokens/new?scopes=repo&description=AngKorGit',
     tokenHint: (
       <>
-        Classic token with the repo scope, or a{' '}
+        具有 repo 权限的 Classic token，或{' '}
         <a
           href={FINE_GRAINED_TOKEN_URL}
           className="text-primary hover:underline"
@@ -68,41 +68,41 @@ const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
         >
           fine-grained token
         </a>{' '}
-        with Contents and Pull requests set to read and write.
+        具备 Contents 与拉取请求读写权限。
       </>
     ),
-    usernameHint: 'username (detected from the token)',
+    usernameHint: '用户名（从令牌中检测到）',
   },
   gitlab: {
     label: 'GitLab.com',
     defaultHost: 'gitlab.com',
     hostEditable: false,
     tokenPage: () => 'https://gitlab.com/-/user_settings/personal_access_tokens',
-    tokenHint: 'Personal access token with "read_repository" + "write_repository" scopes',
-    usernameHint: 'username (detected from the token)',
+    tokenHint: '具有“read_repository” + “write_repository”权限范围的个人访问令牌',
+    usernameHint: '用户名（从令牌中检测到）',
   },
   'gitlab-self': {
-    label: 'GitLab (self-hosted)',
+    label: 'GitLab（自托管）',
     defaultHost: '',
     hostEditable: true,
     tokenPage: (host) => (host ? `http://${host}/-/user_settings/personal_access_tokens` : null),
-    tokenHint: 'Personal access token with "read_repository" + "write_repository" scopes',
-    usernameHint: 'username (detected from the token)',
+    tokenHint: '具有“read_repository” + “write_repository”权限范围的个人访问令牌',
+    usernameHint: '用户名（从令牌中检测到）',
   },
   bitbucket: {
     label: 'Bitbucket',
     defaultHost: 'bitbucket.org',
     hostEditable: false,
     tokenPage: () => 'https://id.atlassian.com/manage-profile/security/api-tokens',
-    tokenHint: 'API token with read:repository:bitbucket + write:repository:bitbucket scopes',
-    usernameHint: 'Atlassian account email (your Bitbucket username is detected)',
+    tokenHint: '具有 read:repository:bitbucket + write:repository:bitbucket 权限范围的 API 令牌',
+    usernameHint: 'Atlassian 账户邮箱（已检测到你的 Bitbucket 用户名）',
   },
   other: {
-    label: 'Other host',
+    label: '其他主机',
     defaultHost: '',
     hostEditable: true,
     tokenPage: () => null,
-    tokenHint: 'Token or password used for HTTPS git access',
+    tokenHint: '用于 HTTPS git 访问的令牌或密码',
     usernameHint: 'username',
   },
 };
@@ -137,7 +137,7 @@ async function validateToken(
   try {
     if (provider === 'bitbucket') {
       if (!identity) {
-        throw new Error('enter your Atlassian account email so the token can be verified');
+        throw new Error('输入你的 Atlassian 账户邮箱以验证令牌');
       }
       const res = await ipc.httpRequest({
         url: 'https://api.bitbucket.org/2.0/user',
@@ -149,10 +149,10 @@ async function validateToken(
       });
       if (res.status === 401 || res.status === 403) {
         throw new Error(
-          `Bitbucket rejected these credentials (${res.status}) — check that this is your Atlassian account email and that the API token carries the read:repository:bitbucket scope`,
+          `Bitbucket 拒绝了这些凭据（${res.status}）——请确认这是你的 Atlassian 账户邮箱，且 API 令牌带有 read:repository:bitbucket 权限范围`,
         );
       }
-      if (res.status !== 200) throw new Error(`Bitbucket rejected the token (${res.status})`);
+      if (res.status !== 200) throw new Error(`Bitbucket 拒绝了该令牌（${res.status}）`);
       return { login: (JSON.parse(res.body) as { username: string }).username };
     }
     if (provider === 'github') {
@@ -165,7 +165,7 @@ async function validateToken(
           'user-agent': 'AngKorGit',
         },
       });
-      if (res.status !== 200) throw new Error(`GitHub rejected the token (${res.status})`);
+      if (res.status !== 200) throw new Error(`GitHub 拒绝了该令牌（${res.status}）`);
       return { login: (JSON.parse(res.body) as { login: string }).login };
     }
     if (provider === 'gitlab' || provider === 'gitlab-self') {
@@ -180,7 +180,7 @@ async function validateToken(
             return { login: (JSON.parse(res.body) as { username: string }).username };
           }
           if (res.status === 401 || res.status === 403) {
-            throw new Error(`GitLab rejected the token (${res.status})`);
+            throw new Error(`GitLab 拒绝了该令牌（${res.status}）`);
           }
         } catch (error) {
           if ((error as Error).message?.includes('rejected')) throw error;
@@ -203,7 +203,7 @@ function AccountStatus({
 }) {
   if (check === 'checking') return <Spinner className="size-3.5" />;
   if (check === 'unreachable') {
-    return <span className="text-xs text-muted">Could not check (offline?)</span>;
+    return <span className="text-xs text-muted">无法检查（离线？）</span>;
   }
   if (check === 'no_token') {
     return (
@@ -214,11 +214,11 @@ function AccountStatus({
   }
   if (!account.verified || check === 'unauthorized') {
     if (!account.verifiedAt) {
-      return <span className="text-xs text-faint">Not verified</span>;
+      return <span className="text-xs text-faint">未验证</span>;
     }
     return (
       <span className="flex items-center gap-1 text-xs text-danger">
-        <AlertTriangle className="size-3.5" /> Token expired or revoked
+        <AlertTriangle className="size-3.5" /> 令牌已过期或被吊销
       </span>
     );
   }
@@ -228,7 +228,7 @@ function AccountStatus({
     if (days <= 0) {
       return (
         <span className="flex items-center gap-1 text-xs text-danger">
-          <AlertTriangle className="size-3.5" /> Token expired
+          <AlertTriangle className="size-3.5" /> 令牌已过期
         </span>
       );
     }
@@ -239,7 +239,7 @@ function AccountStatus({
           days <= 14 ? 'text-primary' : 'text-success',
         )}
       >
-        <CheckCircle2 className="size-3.5" /> expires in {days}d
+        <CheckCircle2 className="size-3.5" /> {days} 天后过期
       </span>
     );
   }
@@ -356,13 +356,13 @@ export function AccountsTab() {
       let isVerified = false;
       const verified = await validateToken(provider, cleanHost, finalUsername, token.trim());
       if (verified === 'unreachable') {
-        toast.warning(`${cleanHost} is unreachable right now — saving without verification`);
-        if (!finalUsername) throw new Error('enter a username to save without verification');
+        toast.warning(`${cleanHost} 当前不可达——将不经验证保存`);
+        if (!finalUsername) throw new Error('输入用户名即可不经验证保存');
       } else if (verified) {
         finalUsername = verified.login;
         isVerified = true;
       } else if (!finalUsername) {
-        throw new Error('username is required for this provider');
+        throw new Error('此提供方需要用户名');
       }
 
       const email = provider === 'bitbucket' ? username.trim() : null;
@@ -378,12 +378,12 @@ export function AccountsTab() {
       setToken('');
       setUsername('');
       closeForm();
-      if (isVerified) toast.success(`${wasReconnect ? 'Reconnected' : 'Connected'} ${cleanHost} as ${finalUsername}`);
-      else toast.warning(`Saved ${cleanHost} as ${finalUsername} — token not verified`);
+      if (isVerified) toast.success(`已${wasReconnect ? '重新连接' : '连接'} ${cleanHost}（用户：${finalUsername}）`);
+      else toast.warning(`已保存 ${cleanHost}（用户：${finalUsername}）——令牌未验证`);
       const added = updated.find((a) => a.host === cleanHost && a.username === finalUsername);
       if (added) void runChecks([added]);
     } catch (error) {
-      toast.error(`Connect failed: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`连接失败：${(error as { message?: string }).message ?? error}`);
     } finally {
       setBusy(false);
     }
@@ -392,18 +392,18 @@ export function AccountsTab() {
   const remove = async (account: HostingAccount) => {
     try {
       setAccounts(await ipc.accountRemove(account.host, account.username));
-      toast.success(`Removed ${account.username} on ${account.host}`);
+      toast.success(`已移除 ${account.host} 上的 ${account.username}`);
     } catch (error) {
-      toast.error(`Remove failed: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`移除失败：${(error as { message?: string }).message ?? error}`);
     }
   };
 
   const makeDefault = async (account: HostingAccount) => {
     try {
       setAccounts(await ipc.accountSetDefault(account.host, account.username));
-      toast.success(`${account.username} is now the default for ${account.host}`);
+      toast.success(`${account.username} 现在是 ${account.host} 的默认账户`);
     } catch (error) {
-      toast.error(`Could not set default: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`无法设置默认：${(error as { message?: string }).message ?? error}`);
     }
   };
 
@@ -417,10 +417,10 @@ export function AccountsTab() {
 
   const confirmRemove = async (account: HostingAccount) => {
     const ok = await confirmDialog({
-      title: `Remove ${account.username} on ${account.host}?`,
+      title: `移除 ${account.host} 上的 ${account.username}？`,
       description:
-        'The token is deleted from the system keychain. Pushes to this host fall back to your other accounts or the credential helper.',
-      confirmLabel: 'Remove account',
+        '令牌将从系统钥匙串中删除。推送到该主机时将回退到你的其他账户或凭据助手。',
+      confirmLabel: '移除账户',
       destructive: true,
     });
     if (ok) await remove(account);
@@ -429,12 +429,12 @@ export function AccountsTab() {
   return (
     <SettingCard
       settingId="accounts"
-      title="Accounts"
-      description="Used automatically when a remote's host matches — push and pull over HTTPS with no SSH setup. Several accounts per host are fine; one is the default and profiles can pick another."
+      title="账户"
+      description="当远端的主机匹配时自动使用——无需 SSH 配置即可通过 HTTPS 推送和拉取。每个主机可以有多个账户；其中一个是默认账户，各配置可选用其他账户。"
       action={
         !showForm ? (
           <Button variant="secondary" size="sm" onClick={startAdd}>
-            <Plus className="size-3.5" /> Add account
+            <Plus className="size-3.5" /> 添加账户
           </Button>
         ) : undefined
       }
@@ -453,7 +453,7 @@ export function AccountsTab() {
             ))}
           </div>
         )}
-        {loadFailed && <p className="text-xs text-danger">Could not load accounts.</p>}
+        {loadFailed && <p className="text-xs text-danger">无法加载账户。</p>}
 
         {!loading &&
           accounts.map((account) => {
@@ -471,12 +471,12 @@ export function AccountsTab() {
                   <p className="flex items-center gap-2 text-sm font-medium text-foreground">
                     <span className="truncate">{account.username}</span>
                     <span className="truncate font-normal text-muted">@ {account.host}</span>
-                    {multi && account.isDefault && <Badge tone="neutral">default</Badge>}
+                    {multi && account.isDefault && <Badge tone="neutral">默认</Badge>}
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 text-xs text-faint">
                     <AccountStatus account={account} check={checks[key]} />
-                    <span>· token in the system keychain</span>
-                    {account.verified && account.verifiedAt && <span>· checked {timeAgo(account.verifiedAt)}</span>}
+                    <span>· 令牌保存在系统钥匙串中</span>
+                    {account.verified && account.verifiedAt && <span>· 已验证 {timeAgo(account.verifiedAt)}</span>}
                   </p>
                 </div>
                 {(!account.verified || checks[key] === 'no_token' || checks[key] === 'unauthorized') && (
@@ -486,7 +486,7 @@ export function AccountsTab() {
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label={`${account.username} on ${account.host} actions`}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`${account.username} 在 ${account.host} 上的操作`}>
                       <MoreHorizontal className="size-3.5" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -510,11 +510,11 @@ export function AccountsTab() {
                         reconnect(account);
                       }}
                     >
-                      <RefreshCw /> Reconnect with a new token…
+                      <RefreshCw /> 使用新令牌重新连接…
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem destructive onClick={() => void confirmRemove(account)}>
-                      <Trash2 /> Remove account…
+                      <Trash2 /> 移除账户…
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -527,13 +527,13 @@ export function AccountsTab() {
             <p className="mb-3 flex items-center gap-2 text-xs font-medium text-foreground">
               <KeyRound className="size-3.5 text-primary" />
               {reconnecting
-                ? `Reconnect ${reconnecting.username} @ ${reconnecting.host}`
+                ? `重新连接 ${reconnecting.username} @ ${reconnecting.host}`
                 : accounts.length === 0
-                  ? 'Connect your first account'
-                  : 'Add account'}
+                  ? '连接你的第一个账户'
+                  : '添加账户'}
             </p>
             <div className="grid grid-cols-2 gap-x-6 gap-y-3">
-              <Field label="Provider">
+              <Field label="提供方">
                 <Select value={provider} onValueChange={(v) => changeProvider(v as ProviderKind)} disabled={reconnecting !== null}>
                   <SelectTrigger>
                     <SelectValue />
@@ -557,26 +557,26 @@ export function AccountsTab() {
                 />
               </Field>
               <Field
-                label={provider === 'bitbucket' ? 'Atlassian account email' : 'Username'}
+                label={provider === 'bitbucket' ? 'Atlassian 账户邮箱' : '用户名'}
                 hint={
                   reconnecting
                     ? undefined
                     : provider === 'bitbucket'
-                      ? 'Bitbucket username is detected'
+                      ? '已检测到 Bitbucket 用户名'
                       : provider === 'other'
                         ? undefined
-                        : 'detected from the token'
+                        : '从令牌中检测到'
                 }
               >
                 <Input
-                  placeholder={provider === 'bitbucket' ? 'you@company.com' : 'optional'}
+                  placeholder={provider === 'bitbucket' ? 'you@company.com' : '可选'}
                   value={username}
                   disabled={reconnecting !== null && username.trim() !== ''}
                   onChange={(e) => setUsername(e.target.value)}
                 />
               </Field>
               <Field
-                label="Token"
+                label="令牌"
                 hint={
                   tokenPage ? (
                     <a
@@ -587,7 +587,7 @@ export function AccountsTab() {
                         void openExternal(tokenPage);
                       }}
                     >
-                      Create one <ExternalLink className="size-3" />
+                      前往创建 <ExternalLink className="size-3" />
                     </a>
                   ) : undefined
                 }
@@ -595,7 +595,7 @@ export function AccountsTab() {
                 <Input
                   ref={tokenInputRef}
                   type="password"
-                  placeholder="Paste the token"
+                  placeholder="粘贴令牌"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   onKeyDown={(e) => {
@@ -610,12 +610,12 @@ export function AccountsTab() {
               <span className="flex shrink-0 gap-2">
                 {accounts.length > 0 && (
                   <Button variant="ghost" size="sm" onClick={closeForm}>
-                    Cancel
+                    取消
                   </Button>
                 )}
                 <Button size="sm" onClick={() => void connect()} disabled={busy || !token.trim() || !host.trim()}>
                   {busy ? <Spinner className="text-primary-foreground" /> : null}
-                  {reconnecting ? 'Reconnect' : 'Connect'}
+                  {reconnecting ? '重新连接' : '连接'}
                 </Button>
               </span>
             </div>

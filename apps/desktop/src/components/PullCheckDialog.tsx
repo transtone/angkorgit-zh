@@ -21,17 +21,13 @@ export function pullWarningOf(preview: PullPreview | null): PullWarning | null {
   return null;
 }
 
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`;
-}
-
 export function pullWarningText(preview: PullPreview): string | null {
   const warning = pullWarningOf(preview);
   if (warning === 'local') {
-    return `Your uncommitted edits to ${count(preview.localChanges.length, 'file')} are in the way: ${preview.localChanges.map(basename).join(', ')}`;
+    return `您在 ${preview.localChanges.length} 个文件中的未提交更改会阻碍拉取：${preview.localChanges.map(basename).join('、')}`;
   }
   if (warning === 'conflicts') {
-    return `Pulling will conflict in ${count(preview.conflicts.length, 'file')}: ${preview.conflicts.map(basename).join(', ')}`;
+    return `拉取将在 ${preview.conflicts.length} 个文件中产生冲突：${preview.conflicts.map(basename).join('、')}`;
   }
   return null;
 }
@@ -58,26 +54,22 @@ export function PullCheckDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-md" data-pull-check={warning}>
         <DialogHeader>
-          <DialogTitle>{local ? 'Your changes are in the way' : 'This pull will conflict'}</DialogTitle>
+          <DialogTitle>{local ? '本地更改会阻碍拉取' : '此次拉取将产生冲突'}</DialogTitle>
           <DialogDescription>
             {local ? (
               <>
-                {files.length === 1 ? 'A file you edited also changed' : `${files.length} files you edited also changed`} on{' '}
-                <span className="font-mono">{preview.source}</span>. Git will not overwrite your edits, so the pull would
-                stop before it starts. Stash them, pull, then apply the stash to get them back.
+                您编辑的 {files.length} 个文件在 <span className="font-mono">{preview.source}</span> 上也发生了更改。
+                Git 不会覆盖您的更改，因此拉取无法开始。请先暂存这些更改，拉取后再应用暂存以恢复它们。
               </>
             ) : preview.rebase ? (
               <>
-                Replaying your {count(preview.ahead, 'commit')} on top of <span className="font-mono">{preview.source}</span>{' '}
-                stops at a conflict in {files.length === 1 ? 'this file' : 'these files'}. You resolve them in the conflict
-                editor and continue the rebase.
+                将您的 {preview.ahead} 个提交重放到 <span className="font-mono">{preview.source}</span> 上时，
+                会在以下文件中遇到冲突。请在冲突编辑器中解决冲突，然后继续变基。
               </>
             ) : (
               <>
-                Your {count(preview.ahead, 'commit')} and the {count(preview.behind, 'new commit')} on{' '}
-                <span className="font-mono">{preview.source}</span> change the same lines in{' '}
-                {files.length === 1 ? 'this file' : 'these files'}. The pull still works: it stops with them marked, and you
-                resolve them in the conflict editor.
+                您的 {preview.ahead} 个提交和 <span className="font-mono">{preview.source}</span> 上的 {preview.behind} 个新提交
+                修改了以下文件中的相同行。拉取后会标记这些冲突，您可以在冲突编辑器中解决。
               </>
             )}
           </DialogDescription>
@@ -93,15 +85,15 @@ export function PullCheckDialog({
         </ul>
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            取消
           </Button>
           {local ? (
             <Button autoFocus onClick={() => onStash(files)}>
-              {files.length === 1 ? 'Stash this file…' : `Stash ${files.length} files…`}
+              {files.length === 1 ? '暂存此文件…' : `暂存 ${files.length} 个文件…`}
             </Button>
           ) : (
             <Button autoFocus onClick={onPull}>
-              Pull and resolve
+              拉取并解决冲突
             </Button>
           )}
         </DialogFooter>

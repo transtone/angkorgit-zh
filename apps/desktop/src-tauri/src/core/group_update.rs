@@ -50,7 +50,7 @@ impl GroupUpdateControl {
         drop(
             self.active
                 .lock()
-                .map_err(|_| AppError::other("Group update lock poisoned"))?,
+                .map_err(|_| AppError::other("分组更新锁已损坏"))?,
         );
         Ok(())
     }
@@ -60,21 +60,21 @@ impl GroupUpdateControl {
         let _receipt = self
             .cancel_receipt
             .lock()
-            .map_err(|_| AppError::other("Group cancellation lock poisoned"))?;
+            .map_err(|_| AppError::other("分组取消锁已损坏"))?;
         let mut warnings = Vec::new();
         loop {
             let active_done = match self.active.try_lock() {
                 Ok(_) => true,
                 Err(TryLockError::WouldBlock) => false,
                 Err(TryLockError::Poisoned(_)) => {
-                    return Err(AppError::other("Group update lock poisoned"));
+                    return Err(AppError::other("分组更新锁已损坏"));
                 }
             };
             let mut next_poll = Instant::now() + PROCESS_POLL_INTERVAL;
             let mut hooks = self
                 .background_hooks
                 .lock()
-                .map_err(|_| AppError::other("Group hook lock poisoned"))?;
+                .map_err(|_| AppError::other("分组钩子锁已损坏"))?;
             hooks.retain_mut(|(path, hook)| match hook.poll_on_cancel() {
                 CancelPoll::Waiting(deadline) => {
                     next_poll = next_poll.min(deadline);
@@ -94,14 +94,14 @@ impl GroupUpdateControl {
             drop(
                 self.background_changed
                     .wait_timeout(hooks, wait)
-                    .map_err(|_| AppError::other("Group hook lock poisoned"))?,
+                    .map_err(|_| AppError::other("分组钩子锁已损坏"))?,
             );
         }
         let completed = {
             let mut completed = self
                 .completed
                 .lock()
-                .map_err(|_| AppError::other("Group results lock poisoned"))?;
+                .map_err(|_| AppError::other("分组结果锁已损坏"))?;
             for (path, warning) in warnings {
                 if let Some(Completed::Result(result)) = completed.get_mut(&path) {
                     result.hook_warnings.push(warning.into_warning());
@@ -130,7 +130,7 @@ impl GroupUpdateControl {
                                 }
                                 result
                                     .message
-                                    .push_str(&format!(". Could not inspect moved refs: {error}"));
+                                    .push_str(&format!("。无法检查移动的引用：{error}"));
                                 result
                             }
                         }
@@ -156,7 +156,7 @@ impl GroupUpdateControl {
     pub(super) fn record_fetch(&self, path: &str, progress: FetchProgress) -> AppResult<()> {
         self.completed
             .lock()
-            .map_err(|_| AppError::other("Group results lock poisoned"))?
+            .map_err(|_| AppError::other("分组结果锁已损坏"))?
             .insert(path.into(), Completed::Fetch(progress));
         Ok(())
     }
@@ -189,7 +189,7 @@ impl GroupUpdateControl {
             };
             self.completed
                 .lock()
-                .map_err(|_| AppError::other("Group results lock poisoned"))?
+                .map_err(|_| AppError::other("分组结果锁已损坏"))?
                 .insert(path.into(), Completed::Result(receipt));
             result
         })
@@ -210,9 +210,9 @@ impl GroupUpdateControl {
         let guard = self
             .active
             .lock()
-            .map_err(|_| AppError::other("Group update lock poisoned"))?;
+            .map_err(|_| AppError::other("分组更新锁已损坏"))?;
         if self.is_cancelled() {
-            return Err(AppError::other("Group update cancelled"));
+            return Err(AppError::other("分组更新已取消"));
         }
         Ok(guard)
     }
@@ -260,11 +260,11 @@ fn prune_expired(runs: &mut Runs, now: Instant) {
 pub fn start(id: &str, no_verify: bool) -> AppResult<()> {
     let mut runs = runs()
         .lock()
-        .map_err(|_| AppError::other("Group update registry poisoned"))?;
+        .map_err(|_| AppError::other("分组更新注册表已损坏"))?;
     let now = Instant::now();
     prune_expired(&mut runs, now);
     if runs.contains_key(id) {
-        return Err(AppError::other("Group update already exists"));
+        return Err(AppError::other("分组更新已存在"));
     }
     runs.insert(
         id.into(),
@@ -279,20 +279,20 @@ pub fn start(id: &str, no_verify: bool) -> AppResult<()> {
 pub fn control(id: &str) -> AppResult<Arc<GroupUpdateControl>> {
     let mut runs = runs()
         .lock()
-        .map_err(|_| AppError::other("Group update registry poisoned"))?;
+        .map_err(|_| AppError::other("分组更新注册表已损坏"))?;
     let now = Instant::now();
     let control = runs.get_mut(id).map(|run| {
         run.last_used = now;
         run.control.clone()
     });
     prune_expired(&mut runs, now);
-    control.ok_or_else(|| AppError::other("Group update is no longer active"))
+    control.ok_or_else(|| AppError::other("分组更新已不再活动"))
 }
 
 pub fn cancel(id: &str) -> AppResult<Vec<GroupUpdateReceipt>> {
     let mut runs = runs()
         .lock()
-        .map_err(|_| AppError::other("Group update registry poisoned"))?;
+        .map_err(|_| AppError::other("分组更新注册表已损坏"))?;
     let now = Instant::now();
     let control = runs.get_mut(id).map(|run| {
         run.last_used = now;
@@ -309,7 +309,7 @@ pub fn cancel(id: &str) -> AppResult<Vec<GroupUpdateReceipt>> {
 pub fn finish(id: &str) -> AppResult<()> {
     let mut runs = runs()
         .lock()
-        .map_err(|_| AppError::other("Group update registry poisoned"))?;
+        .map_err(|_| AppError::other("分组更新注册表已损坏"))?;
     let control = runs.remove(id).map(|run| run.control);
     prune_expired(&mut runs, Instant::now());
     drop(runs);

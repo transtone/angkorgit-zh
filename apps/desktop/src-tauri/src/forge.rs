@@ -35,7 +35,7 @@ fn auth_headers(
         "bitbucket" => {
             let email = email.ok_or_else(|| {
                 AppError::other(
-                    "the Bitbucket account has no Atlassian email stored — reconnect it in \
+                    "该 Bitbucket 账户未存储 Atlassian 邮箱——请在 \
                      Settings → Authentication",
                 )
             })?;
@@ -44,9 +44,7 @@ fn auth_headers(
             headers.push(("authorization".to_string(), format!("Basic {basic}")));
         }
         other => {
-            return Err(AppError::other(format!(
-                "unsupported hosting provider '{other}'"
-            )));
+            return Err(AppError::other(format!("不支持的托管平台“{other}”")));
         }
     }
     Ok(headers)
@@ -61,11 +59,9 @@ fn bound_username(repo_path: Option<&str>, host: &str) -> Option<String> {
 
 fn missing_account_message(host: &str, has_metadata: bool) -> String {
     if has_metadata {
-        format!(
-            "the token for {host} is missing from the system keychain — reconnect the account in Settings → Authentication"
-        )
+        format!("{host} 的令牌已从系统密钥链中缺失——请在“设置 → 身份验证”中重新连接该账户")
     } else {
-        format!("no connected {host} account — connect one in Settings → Authentication")
+        format!("没有已连接的 {host} 账户——请在“设置 → 身份验证”中连接")
     }
 }
 
@@ -75,10 +71,10 @@ pub async fn request(
     mut request: HttpRequest,
 ) -> AppResult<HttpResponse> {
     let url_host = accounts::host_of_url(&request.url)
-        .ok_or_else(|| AppError::other("forge requests need an absolute http(s) URL"))?;
+        .ok_or_else(|| AppError::other("forge 请求需要使用绝对的 http(s) URL"))?;
     if !url_host_allowed(&host, &url_host) {
         return Err(AppError::other(format!(
-            "forge request to {url_host} does not match the remote host {host}"
+            "发往 {url_host} 的 forge 请求与远端主机 {host} 不匹配"
         )));
     }
 
@@ -109,10 +105,10 @@ mod tests {
     #[test]
     fn missing_token_is_reported_differently_from_no_account() {
         let missing = missing_account_message("gitlab.com", true);
-        assert!(missing.contains("missing from the system keychain"));
-        assert!(missing.contains("reconnect"));
+        assert!(missing.contains("系统密钥链"));
+        assert!(missing.contains("重新连接"));
         let none = missing_account_message("gitlab.com", false);
-        assert!(none.starts_with("no connected gitlab.com account"));
+        assert!(none.starts_with("没有已连接的 gitlab.com 账户"));
     }
 
     #[test]

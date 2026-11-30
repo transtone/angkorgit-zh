@@ -159,27 +159,27 @@ function sideHint(state: RepoState | undefined, side: Side): string {
   switch (state) {
     case 'rebase':
       return side === 'current'
-        ? 'The branch you are rebasing onto. Git calls this side HEAD while a rebase runs.'
-        : 'Your commit, being replayed on top of it.';
+        ? '你正在变基到的分支。变基进行中时，Git 把这一侧称为 HEAD。'
+        : '你的提交，将重新应用在它之上。';
     case 'cherrypick':
-      return side === 'current' ? 'Your branch as it is now.' : 'The commit being cherry-picked.';
+      return side === 'current' ? '你当前分支的现状。' : '正在被摘取的提交。';
     case 'revert':
-      return side === 'current' ? 'Your branch as it is now.' : 'What the revert wants to undo.';
+      return side === 'current' ? '你当前分支的现状。' : '还原操作想要撤销的内容。';
     default:
-      return side === 'current' ? 'The branch you are on (HEAD).' : 'The branch being merged in.';
+      return side === 'current' ? '你当前所在的分支（HEAD）。' : '正在被合并进来的分支。';
   }
 }
 
 function finishHint(state: RepoState | undefined): string {
   switch (state) {
     case 'rebase':
-      return 'Continue the rebase from the toolbar to finish.';
+      return '在工具栏中继续变基以完成操作。';
     case 'cherrypick':
-      return 'Commit to finish the cherry-pick.';
+      return '提交以完成摘取。';
     case 'revert':
-      return 'Commit to finish the revert.';
+      return '提交以完成还原。';
     default:
-      return 'Commit to finish the merge.';
+      return '提交以完成合并。';
   }
 }
 
@@ -234,7 +234,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
         setEditingBlock(null);
       })
       .catch((error) => {
-        toast.error(`Could not read ${file}: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`无法读取 ${file}：${(error as { message?: string }).message ?? error}`);
         openConflict(null);
       });
     return () => {
@@ -400,13 +400,13 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
     const replaceBlocks = blockIndex === undefined ? blockEdits.size > 0 : blockEdits.has(blockIndex);
     if (!replaceManual && !replaceBlocks) return true;
     const ok = await confirmDialog({
-      title: 'Replace hand edits?',
+      title: '替换手工编辑？',
       description: replaceManual
-        ? 'Your hand-written result (and any hand-edited conflicts) will be replaced by the resolution built from the checkboxes.'
+        ? '你手工编写的结果（以及任何手动编辑过的冲突）将被根据勾选框生成的解决方案替换。'
         : blockIndex === undefined
-          ? 'Hand-edited conflict results will be replaced by the lines you pick.'
-          : "This conflict's hand-edited result will be replaced by the lines you pick.",
-      confirmLabel: 'Replace',
+          ? '手工编辑的冲突结果将被你选择的行替换。'
+          : "此冲突的手工编辑结果将被你选择的行替换。",
+      confirmLabel: '替换',
       destructive: true,
     });
     if (!ok) return false;
@@ -426,10 +426,10 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
   const confirmLeave = async (): Promise<boolean> => {
     if (!hasProgress) return true;
     return confirmDialog({
-      title: 'Leave this file unresolved?',
-      description: 'Nothing is written until you mark the file resolved. The lines you picked and edited here will be lost.',
+      title: '不解决此文件的冲突就离开？',
+      description: '在你标记文件为已解决之前，不会写入任何内容。你在这里挑选和编辑过的行将会丢失。',
       path: file,
-      confirmLabel: 'Leave',
+      confirmLabel: '离开',
       destructive: true,
     });
   };
@@ -532,9 +532,9 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
 
   const discardManual = async () => {
     const ok = await confirmDialog({
-      title: 'Discard the hand-written result?',
-      description: 'The result goes back to the lines picked from A and B.',
-      confirmLabel: 'Discard',
+      title: '丢弃手工编辑的结果？',
+      description: '结果将恢复为从 A 和 B 中挑选的行。',
+      confirmLabel: '丢弃',
       destructive: true,
     });
     if (ok) setManualText(null);
@@ -582,9 +582,9 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
 
   const revertEdit = async (index: number) => {
     const ok = await confirmDialog({
-      title: 'Discard hand-edited result?',
-      description: 'This conflict goes back to the lines picked from A and B, or to unresolved.',
-      confirmLabel: 'Discard',
+      title: '丢弃手工编辑的结果？',
+      description: '此冲突将回到从 A 和 B 中选择的行，或回到未解决状态。',
+      confirmLabel: '丢弃',
       destructive: true,
     });
     if (!ok) return;
@@ -653,7 +653,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
 
   const explain = async (current: string, incoming: string) => {
     if (!aiConfigured()) {
-      toast.info('Configure an AI provider in Settings first');
+      toast.info('请先在设置中配置 AI 提供方');
       return;
     }
     const run = ++aiRunRef.current;
@@ -664,7 +664,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
       if (stillRunning()) setAiText(text);
     } catch (error) {
       if (stillRunning()) {
-        toast.error(`AI request failed: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+        toast.error(`AI 请求失败：${(error as { message?: string } | null)?.message ?? String(error)}`);
       }
     } finally {
       if (stillRunning()) setAiBusy(false);
@@ -697,7 +697,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
       }
       await onResolved();
     } catch (error) {
-      toast.error(`Save failed: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`保存失败：${(error as { message?: string }).message ?? error}`);
     } finally {
       setSaving(false);
     }
@@ -744,12 +744,12 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
 
   const renderRevertAction = (index: number) => (
     <span className="absolute right-2 top-0.5 z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100">
-      <Hint label="Discard the hand edit and rebuild from the checkboxes">
+      <Hint label="丢弃手工编辑并从勾选项重建">
         <Button
           variant="ghost"
           size="icon-sm"
           className="h-5 w-5 border border-border bg-surface shadow-soft"
-          aria-label="Discard the hand edit for this conflict"
+          aria-label="丢弃此冲突的手工编辑"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
@@ -838,7 +838,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
           }}
           spellCheck={false}
           rows={Math.max(draftLines.length, 1)}
-          aria-label="Hand-edited result for this conflict"
+          aria-label="此冲突的手工编辑结果"
           className={cn(
             'ml-2 min-w-0 flex-1 resize-none overflow-hidden bg-transparent p-0 font-mono text-xs leading-5 text-foreground',
             'focus:outline-none',
@@ -852,7 +852,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
     <div
       data-line={lineNo - (outputStarts.get(index) ?? 1)}
       className="flex cursor-text items-start gap-2 border-l-2 border-danger bg-danger/5 px-2 transition-colors hover:bg-danger/10"
-      title="Unresolved conflict — click to edit the result, or pick lines above"
+      title="未解决的冲突——点击编辑结果，或在上方选择行"
       onMouseDown={(e) => {
         e.preventDefault();
         startEdit(index, lineFromEvent(e));
@@ -865,7 +865,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
       </pre>
       {first && (
         <span className="shrink-0 select-none whitespace-nowrap pl-3 text-[10px] font-medium leading-5 text-danger/80">
-          Conflict {conflictIndices.indexOf(index) + 1} · unresolved
+          冲突 {conflictIndices.indexOf(index) + 1} · unresolved
         </span>
       )}
     </div>
@@ -953,8 +953,8 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
           onClick={(e) => e.stopPropagation()}
           aria-label={
             side === 'current'
-              ? 'Take all lines from A for this conflict'
-              : 'Take all lines from B for this conflict'
+              ? '取 A 侧全部行解决此冲突'
+              : '取 B 侧全部行解决此冲突'
           }
         />
       );
@@ -971,7 +971,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
               : 'text-success'
             : 'text-muted opacity-0 hover:bg-surface-raised group-hover/line:opacity-100 focus-visible:opacity-100',
         )}
-        aria-label={`Take line ${li + 1} from ${side}`}
+        aria-label={`从 ${side} 取第 ${li + 1} 行`}
         onClick={(e) => {
           e.stopPropagation();
           void toggleLine(index, side, li);
@@ -996,9 +996,9 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
               <Checkbox
                 checked={isPicked(index, side, EMPTY_SIDE)}
                 onCheckedChange={() => void toggleLine(index, side, EMPTY_SIDE)}
-                aria-label={`Take empty ${side} side (deletes this section)`}
+                aria-label={`选择空的 ${side} 侧（删除此部分）`}
               />
-              <span className="font-mono text-xs italic leading-5 text-faint">(no lines — deletes this section)</span>
+              <span className="font-mono text-xs italic leading-5 text-faint">（无行——删除此部分）</span>
             </label>
           )}
         </div>
@@ -1066,7 +1066,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
         >
           <div className="flex items-center gap-2 bg-surface-raised/40 px-3 py-1 pr-8">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-faint">
-              Conflict {conflictIndices.indexOf(row.block) + 1}
+              冲突 {conflictIndices.indexOf(row.block) + 1}
             </span>
             {state !== 'unresolved' && (
               <span
@@ -1076,17 +1076,17 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
                 )}
               >
                 {state === 'edited' ? <Pencil className="size-2.5" /> : <Check className="size-3" />}
-                {state === 'edited' ? 'edited by hand' : 'resolved'}
+                {state === 'edited' ? '手动编辑' : 'resolved'}
               </span>
             )}
           </div>
-          <Hint label="Explain this conflict with AI">
+          <Hint label="用 AI 解释此冲突">
             <Button
               variant="ghost"
               size="icon-sm"
               className="absolute right-1 top-0.5 z-10 h-6 w-6"
               disabled={aiBusy}
-              aria-label="Explain this conflict with AI"
+              aria-label="用 AI 解释此冲突"
               onClick={() => void explain(block.current.join('\n'), block.incoming.join('\n'))}
             >
               {aiBusy ? (
@@ -1119,10 +1119,10 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
 
   const resultStatus =
     total === 0
-      ? 'No conflict markers in this file. Mark it resolved to keep it as it is.'
+      ? '此文件中没有冲突标记。将其标记为已解决以保持现状。'
       : resolvedCount === total
-        ? 'Ready to mark resolved. Click any result line to edit it by hand.'
-        : 'Pick lines from A and B above. Click any result line to edit it by hand.';
+        ? '已可标记为已解决。点击任意结果行即可手动编辑。'
+        : '请从上方 A 和 B 中挑选行。点击任意结果行即可手动编辑。';
 
   return (
     <motion.div
@@ -1134,7 +1134,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
       animate={{ opacity: 1 }}
       role="dialog"
       aria-modal="true"
-      aria-label={`Resolve conflicts in ${file}`}
+      aria-label={`解决冲突：${file}`}
       onKeyDown={onKeyDown}
     >
       <header
@@ -1146,7 +1146,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
           <GitMerge className="size-4" />
         </span>
         <div className="min-w-0 leading-tight">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-faint">Resolve conflicts</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-faint">解决冲突</p>
           <p className="flex min-w-0 items-baseline gap-1.5 text-sm">
             <span className="max-w-full shrink-0 truncate font-semibold text-foreground">{basename(file)}</span>
             {dirname(file) && <span className="min-w-0 truncate font-mono text-[11px] text-faint">{dirname(file)}</span>}
@@ -1154,12 +1154,12 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
         </div>
         {conflicts.length > 1 && fileIndex >= 0 && (
           <span className="flex shrink-0 items-center gap-0.5 rounded-md border border-border-subtle bg-surface-raised/60 px-1">
-            <Hint label="Previous conflicted file">
+            <Hint label="上一个有冲突的文件">
               <Button
                 variant="ghost"
                 size="icon-sm"
                 className="h-5 w-5"
-                aria-label="Previous file"
+                aria-label="上一个文件"
                 onClick={() => void switchFile(-1)}
               >
                 <ChevronLeft className="size-3.5" />
@@ -1168,12 +1168,12 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
             <span className="whitespace-nowrap px-1 text-[10px] font-medium tabular-nums text-muted">
               File {fileIndex + 1} of {conflicts.length}
             </span>
-            <Hint label="Next conflicted file">
+            <Hint label="下一个有冲突的文件">
               <Button
                 variant="ghost"
                 size="icon-sm"
                 className="h-5 w-5"
-                aria-label="Next file"
+                aria-label="下一个文件"
                 onClick={() => void switchFile(1)}
               >
                 <ChevronRight className="size-3.5" />
@@ -1182,7 +1182,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
           </span>
         )}
         {total > 0 && (
-          <div className="flex shrink-0 items-center gap-2" aria-label={`${resolvedCount} of ${total} conflicts resolved`}>
+          <div className="flex shrink-0 items-center gap-2" aria-label={`${resolvedCount} / ${total} 个冲突已解决`}>
             <span className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-raised">
               <span
                 className={cn(
@@ -1193,7 +1193,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
               />
             </span>
             <span className={cn('text-xs tabular-nums', resolvedCount === total ? 'text-success' : 'text-muted')}>
-              {resolvedCount} of {total} resolved
+              {resolvedCount} / {total} 已解决
             </span>
           </div>
         )}
@@ -1201,12 +1201,12 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
           <Hint
             label={
               manualHasMarkers || (manualText === null && blockEditsHaveMarkers) ? (
-                'Remove the remaining <<<<<<< markers from the result first'
+                '请先从结果中移除剩余的 <<<<<<< 标记'
               ) : !canSave ? (
-                'Pick lines for every conflict (or edit the result by hand) first'
+                '请先为每一处冲突挑选行（或手动编辑结果）'
               ) : (
                 <span className="flex items-center gap-1.5">
-                  Write the result and mark the file resolved <Kbd>{modKey()}⏎</Kbd>
+                  写入结果并将文件标记为已解决 <Kbd>{modKey()}⏎</Kbd>
                 </span>
               )
             }
@@ -1214,12 +1214,12 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
             <span>
               <Button size="sm" disabled={!canSave || saving} onClick={() => void save()}>
                 {saving ? <Spinner className="text-primary-foreground" /> : <Check />}
-                Mark resolved
+                标记已解决
               </Button>
             </span>
           </Hint>
-          <Hint label="Close">
-            <Button variant="ghost" size="icon" aria-label="Close" onClick={() => void requestClose()}>
+          <Hint label="关闭">
+            <Button variant="ghost" size="icon" aria-label="关闭" onClick={() => void requestClose()}>
               <X />
             </Button>
           </Hint>
@@ -1239,24 +1239,24 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
                   <Checkbox
                     checked={allOfSidePicked('current')}
                     onCheckedChange={() => void togglePaneSide('current')}
-                    aria-label="Take all lines from side A"
+                    aria-label="取 A 侧全部行"
                   />
                   <Badge tone="info">A</Badge>
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-info">{aLabel}</span>
                   <Hint label={sideHint(repoState, 'current')}>
-                    <span className="shrink-0 cursor-help text-[10px] uppercase tracking-wide text-faint">current</span>
+                    <span className="shrink-0 cursor-help text-[10px] uppercase tracking-wide text-faint">当前</span>
                   </Hint>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 border-t-2 border-t-success/60 px-3 py-1.5">
                   <Checkbox
                     checked={allOfSidePicked('incoming')}
                     onCheckedChange={() => void togglePaneSide('incoming')}
-                    aria-label="Take all lines from side B"
+                    aria-label="取 B 侧全部行"
                   />
                   <Badge tone="success">B</Badge>
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-success">{bLabel}</span>
                   <Hint label={sideHint(repoState, 'incoming')}>
-                    <span className="shrink-0 cursor-help text-[10px] uppercase tracking-wide text-faint">incoming</span>
+                    <span className="shrink-0 cursor-help text-[10px] uppercase tracking-wide text-faint">传入</span>
                   </Hint>
                 </label>
               </div>
@@ -1288,13 +1288,13 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
               <div className="absolute bottom-3 right-3 z-20 flex max-h-[60%] w-[min(480px,90%)] flex-col overflow-hidden rounded-md border border-primary/30 bg-surface-overlay shadow-soft">
                 <div className="flex shrink-0 items-center gap-2 border-b border-border-subtle px-3 py-1.5">
                   <Sparkles className="size-3.5 text-primary" />
-                  <span className="text-xs font-semibold">{aiBusy ? 'Explaining conflict…' : 'AI explanation'}</span>
-                  <Hint label={aiBusy ? 'Stop explaining' : 'Dismiss'}>
+                  <span className="text-xs font-semibold">{aiBusy ? '正在解释冲突…' : 'AI 解释'}</span>
+                  <Hint label={aiBusy ? '停止解释' : '关闭'}>
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       className="ml-auto h-5 w-5"
-                      aria-label={aiBusy ? 'Stop the AI explanation' : 'Dismiss AI explanation'}
+                      aria-label={aiBusy ? '停止 AI 解释' : '关闭 AI 解释'}
                       onClick={() => (aiBusy ? stopExplain() : setAiText(null))}
                     >
                       <X className="size-3" />
@@ -1319,29 +1319,29 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
           </PanelResizeHandle>
           <Panel defaultSize={40} minSize={20} className="relative flex flex-col">
             <div className="flex items-center gap-2 border-b border-border-subtle bg-surface px-3 py-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">Result</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">结果</span>
               {total > 0 && (
                 <span className="flex items-center gap-0.5 rounded-md border border-border-subtle bg-surface-raised/60 px-1">
-                  <Hint label="Previous conflict (↑)">
+                  <Hint label="上一个冲突 (↑)">
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       className="h-5 w-5"
-                      aria-label="Previous conflict"
+                      aria-label="上一个冲突"
                       onClick={() => jump(-1)}
                     >
                       <ChevronUp className="size-3.5" />
                     </Button>
                   </Hint>
                   <span className="whitespace-nowrap px-1 text-[10px] font-medium tabular-nums text-muted">
-                    Conflict {activeConflict + 1} of {total}
+                    冲突 {activeConflict + 1} / {total}
                   </span>
-                  <Hint label="Next conflict (↓)">
+                  <Hint label="下一个冲突 (↓)">
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       className="h-5 w-5"
-                      aria-label="Next conflict"
+                      aria-label="下一个冲突"
                       onClick={() => jump(1)}
                     >
                       <ChevronDown className="size-3.5" />
@@ -1352,27 +1352,27 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
               {manualText !== null ? (
                 <>
                   <Badge tone="primary">
-                    <Pencil className="size-2.5" /> edited by hand
+                    <Pencil className="size-2.5" /> 处手工编辑
                   </Badge>
-                  {manualHasMarkers && <Badge tone="danger">markers remain</Badge>}
+                  {manualHasMarkers && <Badge tone="danger">仍有冲突标记</Badge>}
                 </>
               ) : (
                 <>
                   <span className="min-w-0 truncate text-[10px] text-faint">{resultStatus}</span>
                   {blockEdits.size > 0 && (
                     <Badge tone="primary" className="shrink-0">
-                      <Pencil className="size-2.5" /> {blockEdits.size} edited by hand
+                      <Pencil className="size-2.5" /> {blockEdits.size} 处手工编辑
                     </Badge>
                   )}
                 </>
               )}
               <span className="ml-auto flex shrink-0 items-center gap-1">
                 {manualText === null ? (
-                  <Hint label="Edit the whole result by hand">
+                  <Hint label="手动编辑整个结果">
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Edit output by hand"
+                      aria-label="手工编辑输出"
                       onClick={() => {
                         setEditingBlock(null);
                         setManualText(buildResult());
@@ -1382,18 +1382,18 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
                     </Button>
                   </Hint>
                 ) : (
-                  <Hint label="Discard the hand-written result and rebuild from the checkboxes">
+                  <Hint label="丢弃手工编辑的结果，并根据勾选框重新生成">
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Reset manual edits"
+                      aria-label="重置手工编辑"
                       onClick={() => void discardManual()}
                     >
                       <RotateCcw className="size-3.5" />
                     </Button>
                   </Hint>
                 )}
-                <Hint label="Clear every pick and start over">
+                <Hint label="清除所有选择并重新开始">
                   <Button variant="ghost" size="sm" onClick={() => void reset()}>
                     Reset
                   </Button>
@@ -1405,7 +1405,7 @@ export function ConflictResolver({ file, onResolved }: { file: string; onResolve
                 value={manualText}
                 onChange={(e) => setManualText(e.target.value)}
                 spellCheck={false}
-                aria-label="Resolved file content (editable)"
+                aria-label="已解决的文件内容（可编辑）"
                 className={cn(
                   'min-h-0 flex-1 resize-none bg-transparent px-4 py-2 font-mono text-xs leading-5 text-foreground',
                   'focus:outline-none focus:ring-1 focus:ring-inset focus:ring-primary/40',

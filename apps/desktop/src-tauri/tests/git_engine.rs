@@ -189,6 +189,203 @@ fn stage_and_unstage_many_files() {
 }
 
 #[test]
+fn strict_fast_forward_current_preserves_local_changes_and_uses_exact_source() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    let base = commit_all(&repo, "base");
+    core::branch_create(repo.path(), "feature", None, true).unwrap();
+    repo.write("b.txt", "feature\n");
+    let tip = commit_all(&repo, "feature");
+    core::checkout_branch(repo.path(), "master").unwrap();
+    let git = git2::Repository::open(repo.path()).unwrap();
+    git.reference(
+        "refs/remotes/origin/feature",
+        git2::Oid::from_str(&tip).unwrap(),
+        true,
+        "test",
+    )
+    .unwrap();
+    git.reference(
+        "refs/heads/origin/feature",
+        git2::Oid::from_str(&base).unwrap(),
+        true,
+        "test",
+    )
+    .unwrap();
+    repo.write("a.txt", "staged\n");
+    core::stage_file(repo.path(), "a.txt").unwrap();
+    repo.write("a.txt", "unstaged\n");
+    repo.write("untracked.txt", "keep\n");
+
+    let outcome = core::branch_fast_forward(
+        repo.path(),
+        "refs/heads/master",
+        "refs/remotes/origin/feature",
+    )
+    .unwrap();
+    assert_eq!(outcome.status, "fast_forward");
+    assert_eq!(git.head().unwrap().name(), Some("refs/heads/master"));
+    assert_eq!(git.head().unwrap().target().unwrap().to_string(), tip);
+    assert_eq!(repo.read("b.txt"), "feature\n");
+    assert_eq!(repo.read("a.txt"), "unstaged\n");
+    assert_eq!(repo.read("untracked.txt"), "keep\n");
+    let staged = git
+        .index()
+        .unwrap()
+        .get_path(std::path::Path::new("a.txt"), 0)
+        .unwrap();
+    assert_eq!(git.find_blob(staged.id).unwrap().content(), b"staged\n");
+    assert_eq!(git.state(), git2::RepositoryState::Clean);
+}
+
+#[test]
+fn strict_fast_forward_noncurrent_only_moves_target_ref() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    let base = commit_all(&repo, "base");
+    core::branch_create(repo.path(), "target", None, false).unwrap();
+    core::branch_create(repo.path(), "source", None, true).unwrap();
+    repo.write("a.txt", "source\n");
+    let tip = commit_all(&repo, "source");
+    core::checkout_branch(repo.path(), "master").unwrap();
+    repo.write("a.txt", "staged\n");
+    core::stage_file(repo.path(), "a.txt").unwrap();
+    repo.write("a.txt", "unstaged\n");
+    repo.write("untracked.txt", "keep\n");
+    let git = git2::Repository::open(repo.path()).unwrap();
+    let head = std::fs::read(git.path().join("HEAD")).unwrap();
+    let index = std::fs::read(git.path().join("index")).unwrap();
+
+    let outcome = core::branch_fast_forward(repo.path(), "target", "refs/heads/source").unwrap();
+    assert_eq!(outcome.status, "fast_forward");
+    assert_eq!(
+        git.refname_to_id("refs/heads/target").unwrap().to_string(),
+        tip
+    );
+    assert_eq!(git.head().unwrap().name(), Some("refs/heads/master"));
+    assert_eq!(git.head().unwrap().target().unwrap().to_string(), base);
+    assert_eq!(std::fs::read(git.path().join("HEAD")).unwrap(), head);
+    assert_eq!(std::fs::read(git.path().join("index")).unwrap(), index);
+    assert_eq!(repo.read("a.txt"), "unstaged\n");
+    assert_eq!(repo.read("untracked.txt"), "keep\n");
+}
+
+#[test]
+fn strict_fast_forward_refuses_diverged_and_ahead_targets() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    commit_all(&repo, "base");
+    core::branch_create(repo.path(), "base", None, false).unwrap();
+    core::branch_create(repo.path(), "feature", None, true).unwrap();
+    repo.write("feature.txt", "feature\n");
+    commit_all(&repo, "feature");
+    core::checkout_branch(repo.path(), "master").unwrap();
+    repo.write("master.txt", "master\n");
+    let tip = commit_all(&repo, "master");
+    let git = git2::Repository::open(repo.path()).unwrap();
+    let index = std::fs::read(git.path().join("index")).unwrap();
+    let fingerprint = core::ref_fingerprint(repo.path()).unwrap();
+
+    for source in ["feature", "base"] {
+        assert!(core::branch_fast_forward(repo.path(), "master", source).is_err());
+        assert_eq!(core::ref_fingerprint(repo.path()).unwrap(), fingerprint);
+        assert_eq!(git.head().unwrap().target().unwrap().to_string(), tip);
+        assert_eq!(std::fs::read(git.path().join("index")).unwrap(), index);
+        assert_eq!(repo.read("master.txt"), "master\n");
+        assert!(!repo.dir.join("feature.txt").exists());
+        assert_eq!(git.state(), git2::RepositoryState::Clean);
+    }
+}
+
+#[test]
+fn strict_fast_forward_equal_tips_is_a_noop() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    commit_all(&repo, "base");
+    core::branch_create(repo.path(), "feature", None, false).unwrap();
+    repo.write("a.txt", "local\n");
+    let git = git2::Repository::open(repo.path()).unwrap();
+    let index = std::fs::read(git.path().join("index")).unwrap();
+    let fingerprint = core::ref_fingerprint(repo.path()).unwrap();
+    let outcome = core::branch_fast_forward(repo.path(), "master", "feature").unwrap();
+    assert_eq!(outcome.status, "up_to_date");
+    assert_eq!(core::ref_fingerprint(repo.path()).unwrap(), fingerprint);
+    assert_eq!(std::fs::read(git.path().join("index")).unwrap(), index);
+    assert_eq!(repo.read("a.txt"), "local\n");
+}
+
+#[test]
+fn strict_fast_forward_refuses_occupied_worktrees_in_both_directions() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    let base = commit_all(&repo, "base");
+    core::branch_create(repo.path(), "occupied", None, false).unwrap();
+    core::branch_create(repo.path(), "source", None, true).unwrap();
+    repo.write("a.txt", "source\n");
+    commit_all(&repo, "source");
+    core::checkout_branch(repo.path(), "master").unwrap();
+    let (dir, _cleanup) = worktree_target(&repo, "ff-occupied");
+    let linked = add_worktree(&repo, &dir, "occupied", false);
+    let fingerprint = core::ref_fingerprint(repo.path()).unwrap();
+    for (path, target) in [(repo.path(), "occupied"), (linked.as_str(), "master")] {
+        let err = core::branch_fast_forward(path, target, "refs/heads/source").unwrap_err();
+        assert!(err.to_string().contains("工作树"), "{err}");
+        assert_eq!(core::ref_fingerprint(repo.path()).unwrap(), fingerprint);
+    }
+    let git = git2::Repository::open(&linked).unwrap();
+    assert_eq!(git.head().unwrap().target().unwrap().to_string(), base);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("a.txt")).unwrap(),
+        "base\n"
+    );
+    assert_eq!(repo.read("a.txt"), "base\n");
+}
+
+#[test]
+fn strict_fast_forward_safe_checkout_refuses_overwriting_local_edits() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    let base = commit_all(&repo, "base");
+    core::branch_create(repo.path(), "feature", None, true).unwrap();
+    repo.write("a.txt", "feature\n");
+    commit_all(&repo, "feature");
+    core::checkout_branch(repo.path(), "master").unwrap();
+    repo.write("a.txt", "local\n");
+    let git = git2::Repository::open(repo.path()).unwrap();
+    let index = std::fs::read(git.path().join("index")).unwrap();
+    assert!(core::branch_fast_forward(repo.path(), "master", "feature").is_err());
+    assert_eq!(git.head().unwrap().target().unwrap().to_string(), base);
+    assert_eq!(std::fs::read(git.path().join("index")).unwrap(), index);
+    assert_eq!(repo.read("a.txt"), "local\n");
+}
+
+#[test]
+fn strict_fast_forward_rejects_nonbranch_sources_and_remote_targets() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    let base = commit_all(&repo, "base");
+    core::tag_create(repo.path(), "tag", Some(&base), None).unwrap();
+    let git = git2::Repository::open(repo.path()).unwrap();
+    git.reference(
+        "refs/remotes/origin/master",
+        git2::Oid::from_str(&base).unwrap(),
+        true,
+        "test",
+    )
+    .unwrap();
+    let fingerprint = core::ref_fingerprint(repo.path()).unwrap();
+    for (target, source) in [
+        ("master", "refs/tags/tag"),
+        ("master", base.as_str()),
+        ("refs/remotes/origin/master", "master"),
+        ("missing", "master"),
+    ] {
+        assert!(core::branch_fast_forward(repo.path(), target, source).is_err());
+        assert_eq!(core::ref_fingerprint(repo.path()).unwrap(), fingerprint);
+    }
+}
+
+#[test]
 fn branch_create_checkout_merge_ff_and_normal() {
     let repo = TempRepo::new();
     repo.write("a.txt", "base\n");
@@ -265,7 +462,7 @@ fn commit_with_nothing_staged_is_refused_and_head_stays() {
     repo.write("a.txt", "unstaged edit\n");
 
     let err = core::commit(repo.path(), "empty", false).unwrap_err();
-    assert!(err.to_string().contains("Nothing staged to commit"));
+    assert!(err.to_string().contains("没有暂存内容可提交"));
     let head = head_commit(&repo);
     assert_eq!(head.0, base);
     assert_eq!(repo.read("a.txt"), "unstaged edit\n");
@@ -276,7 +473,7 @@ fn first_commit_with_an_empty_index_is_refused() {
     let repo = TempRepo::new();
     repo.write("a.txt", "untracked\n");
     let err = core::commit(repo.path(), "empty", false).unwrap_err();
-    assert!(err.to_string().contains("Nothing staged to commit"));
+    assert!(err.to_string().contains("没有暂存内容可提交"));
     core::stage_file(repo.path(), "a.txt").unwrap();
     core::commit(repo.path(), "first", false).unwrap();
 }
@@ -742,7 +939,7 @@ fn stash_restore_files_brings_back_only_the_chosen_files_and_keeps_the_stash() {
     assert!(!paths.contains(&"b.txt"));
 
     let err = core::stash_restore_files(repo.path(), 0, &["nope.txt".into()]).unwrap_err();
-    assert!(err.to_string().contains("not part of this stash"));
+    assert!(err.to_string().contains("不属于此暂存"));
 }
 
 #[test]
@@ -875,7 +1072,7 @@ fn cherry_pick_many_applies_in_order_with_origin_lines() {
     let outcome =
         core::cherry_pick_many(repo.path(), &[first.clone(), second.clone()], true).unwrap();
     assert_eq!(outcome.status, "ok");
-    assert_eq!(outcome.message, "Cherry-picked 2 commits");
+    assert_eq!(outcome.message, "已拣选 2 个提交");
     assert!(repo.dir.join("one.txt").exists());
     assert!(repo.dir.join("two.txt").exists());
 
@@ -918,7 +1115,7 @@ fn cherry_pick_many_stops_at_the_first_conflict_and_reports_progress() {
     assert_eq!(
         outcome.message,
         format!(
-            "Cherry-picked 1 of 3 commits. {} has conflicts to resolve; 1 more commit is waiting",
+            "已拣选 1/3 个提交。{} 存在待解决的冲突；另有 1 个提交正在等待",
             &conflicting[..8]
         )
     );
@@ -1636,6 +1833,10 @@ fn continue_after_a_step_that_stopped_without_a_conflict_keeps_every_commit() {
     assert!(rebase_in_progress(&repo));
     assert!(error.contains("later.txt"), "{error}");
     assert!(error.contains("add later"), "{error}");
+    assert!(
+        error.contains("请移走或提交该文件，然后继续变基。"),
+        "{error}"
+    );
     assert!(!error.contains("class="), "{error}");
 
     std::fs::remove_file(repo.dir.join("later.txt")).unwrap();
@@ -1693,6 +1894,7 @@ fn a_stopped_step_that_conflicts_when_continued_pauses_for_resolution() {
 
     let outcome = core::rebase_continue(repo.path()).unwrap();
     assert_eq!(outcome.status, "conflicts");
+    assert_eq!(outcome.message, "变基因冲突暂停。请解决冲突后继续。");
     assert!(repo.read("a.txt").contains("<<<<<<<"));
     assert_eq!(repo.read("new.txt"), "new\n");
     let conflicted = core::conflict_list(repo.path()).unwrap();
@@ -2133,9 +2335,9 @@ fn remote_add_registers_the_remote_and_fetch_uses_it() {
     assert_eq!(remotes[0].url, origin.path());
 
     let dup = core::remote_add(local.path(), "upstream", origin.path()).unwrap_err();
-    assert!(dup.to_string().contains("already exists"));
+    assert!(dup.to_string().contains("已存在"));
     let blank = core::remote_add(local.path(), "  ", origin.path()).unwrap_err();
-    assert!(blank.to_string().contains("required"));
+    assert!(blank.to_string().contains("不能为空"));
 
     core::fetch(local.path(), "upstream", false, false).unwrap();
     let fetched = Command::new("git")
@@ -2209,7 +2411,7 @@ fn pr_checkout_refuses_a_diverged_local_branch() {
 
     let err = core::checkout_remote_ref(local.path(), "origin", "refs/pull/1/head", "pr/1", false)
         .unwrap_err();
-    assert!(err.to_string().contains("delete or rename"));
+    assert!(err.to_string().contains("删除或重命名"));
     let head = Command::new("git")
         .args(["rev-parse", "HEAD"])
         .current_dir(&local.dir)
@@ -2278,7 +2480,7 @@ fn pr_checkout_tracks_the_source_branch_for_same_repo_pull_requests() {
         true,
     )
     .unwrap_err();
-    assert!(err.to_string().contains("delete or rename"));
+    assert!(err.to_string().contains("删除或重命名"));
     assert_eq!(local.read("pr.txt"), "two\n");
 }
 
@@ -2704,7 +2906,7 @@ fn worktree_add_refuses_a_branch_checked_out_elsewhere() {
         },
     )
     .expect_err("adding a worktree for the checked-out branch must fail");
-    assert!(err.to_string().contains("already checked out"), "{err}");
+    assert!(err.to_string().contains("中检出"), "{err}");
     assert!(!dir.exists());
 }
 
@@ -2719,7 +2921,7 @@ fn checkout_refuses_a_branch_held_by_another_worktree() {
 
     let err = core::checkout_branch(repo.path(), "feature")
         .expect_err("checkout must refuse a branch checked out in a worktree");
-    assert!(err.to_string().contains("worktree"), "{err}");
+    assert!(err.to_string().contains("工作树"), "{err}");
     assert_eq!(
         core::repo_info(repo.path()).unwrap().head_branch.as_deref(),
         Some("master")
@@ -2746,7 +2948,7 @@ fn worktree_remove_refuses_dirty_trees_unless_forced() {
     );
     let err = core::worktree_remove(repo.path(), &name, false)
         .expect_err("dirty worktree must not be removed");
-    assert!(err.to_string().contains("uncommitted"), "{err}");
+    assert!(err.to_string().contains("未提交的更改"), "{err}");
     assert!(dir.exists());
 
     core::worktree_remove(repo.path(), &name, true).unwrap();
@@ -2867,11 +3069,7 @@ fn push_reports_up_to_date_instead_of_pushing_again() {
 
     let again = core::push(local.path(), "origin", None, false, false, true, false).unwrap();
     assert_eq!(again.status, "up_to_date", "{}", again.message);
-    assert!(
-        again.message.contains("already up to date"),
-        "{}",
-        again.message
-    );
+    assert!(again.message.contains("已是最新"), "{}", again.message);
 
     let cli = Command::new("git")
         .args(["push", "origin", "master"])
@@ -2998,10 +3196,7 @@ fn pull_from_a_remote_other_than_the_upstream_merges_its_same_name_branch() {
     core::remote_add(local.path(), "empty", empty.to_str().unwrap()).unwrap();
     let err = core::pull(local.path(), "empty", Some("merge"))
         .expect_err("pulling a branch the remote lacks fails");
-    assert!(
-        err.to_string().contains("empty has no branch master"),
-        "{err}"
-    );
+    assert!(err.to_string().contains("empty 上没有分支 master"), "{err}");
 
     let _ = std::fs::remove_dir_all(&origin);
     let _ = std::fs::remove_dir_all(&mirror);
@@ -3289,7 +3484,7 @@ fn reword_an_earlier_commit_rewrites_the_commits_above_it() {
     repo.write("f3.txt", "dirty\n");
     let one = history_oid_of(&repo, "one");
     let err = core::reword(repo.path(), &one, "one, again").unwrap_err();
-    assert!(err.to_string().contains("uncommitted changes"));
+    assert!(err.to_string().contains("未提交的更改"));
     assert_eq!(history_oid_of(&repo, "one"), one);
 }
 
@@ -3391,7 +3586,7 @@ fn file_contents_reads_a_file_at_a_commit_and_in_the_working_copy_as_context_lin
     let missing = core::file_contents(repo.path(), "nope.txt", Some(&oid))
         .err()
         .expect("a path missing from the commit must error");
-    assert!(missing.to_string().contains("not part of commit"));
+    assert!(missing.to_string().contains("不属于提交"));
 
     repo.write("blob.bin", "ab\0cd");
     let binary = core::file_contents(repo.path(), "blob.bin", None).unwrap();
@@ -3487,7 +3682,7 @@ fn group_pull_fast_forwards_configured_upstream_without_merging() {
     core::push(local.path(), "origin", None, false, false, true, false).unwrap();
     let result = core::group_update(other.path(), true).unwrap();
     assert_eq!(result.status, "skipped");
-    assert!(result.message.contains("diverged"));
+    assert!(result.message.contains("已分叉"));
     assert_eq!(repo.head().unwrap().target().unwrap().to_string(), mine);
     assert_eq!(repo.state(), git2::RepositoryState::Clean);
     std::fs::remove_dir_all(origin).unwrap();
@@ -3511,7 +3706,7 @@ fn group_pull_skips_conflicting_changes_detached_missing_upstream_and_unfinished
         }
         let result = core::group_update(other.path(), true).unwrap();
         assert_eq!(result.status, "skipped");
-        assert!(result.message.contains("Local changes prevent checkout"));
+        assert!(result.message.contains("本地更改阻止检出"));
         assert_eq!(other.read("a.txt"), "dirty\n");
     }
     let repo = git2::Repository::open(other.path()).unwrap();
@@ -3529,7 +3724,7 @@ fn group_pull_skips_conflicting_changes_detached_missing_upstream_and_unfinished
     other.write("incoming.txt", "untracked file\n");
     let result = core::group_update(other.path(), true).unwrap();
     assert_eq!(result.status, "skipped");
-    assert!(result.message.contains("Local changes prevent checkout"));
+    assert!(result.message.contains("本地更改阻止检出"));
     assert_eq!(other.read("incoming.txt"), "untracked file\n");
     assert_eq!(repo.head().unwrap().target().unwrap().to_string(), old);
     std::fs::remove_file(other.dir.join("incoming.txt")).unwrap();
@@ -3537,14 +3732,14 @@ fn group_pull_skips_conflicting_changes_detached_missing_upstream_and_unfinished
     assert!(core::group_update(other.path(), true)
         .unwrap()
         .message
-        .contains("unfinished"));
+        .contains("未完成"));
     std::fs::remove_file(repo.path().join("MERGE_HEAD")).unwrap();
     repo.set_head_detached(git2::Oid::from_str(&old).unwrap())
         .unwrap();
     assert!(core::group_update(other.path(), true)
         .unwrap()
         .message
-        .contains("detached"));
+        .contains("游离"));
     repo.set_head("refs/heads/master").unwrap();
     repo.find_branch("master", git2::BranchType::Local)
         .unwrap()
@@ -3553,7 +3748,7 @@ fn group_pull_skips_conflicting_changes_detached_missing_upstream_and_unfinished
     assert!(core::group_update(other.path(), true)
         .unwrap()
         .message
-        .contains("no upstream"));
+        .contains("未配置上游"));
     assert_eq!(repo.head().unwrap().target().unwrap().to_string(), old);
     assert_eq!(
         core::group_update(other.dir.join("missing").to_str().unwrap(), true)
@@ -3613,7 +3808,7 @@ fn group_fetch_reports_moved_refs_and_continues_after_remote_failure() {
     assert!(core::group_update(empty.path(), true)
         .unwrap()
         .message
-        .contains("no commits"));
+        .contains("尚无提交"));
     std::fs::remove_dir_all(origin).unwrap();
 }
 
@@ -3650,11 +3845,11 @@ fn group_pull_restores_missing_tracking_refs_and_reports_deleted_upstreams() {
     assert!(
         result
             .message
-            .contains("Configured upstream refs/remotes/origin/master is missing"),
+            .contains("配置的上游 refs/remotes/origin/master 在远端 origin 上不存在"),
         "{}",
         result.message
     );
-    assert!(!result.message.contains("no upstream"));
+    assert!(!result.message.contains("未配置上游"));
     assert_eq!(repo.head().unwrap().target().unwrap().to_string(), old);
     std::fs::remove_dir_all(origin).unwrap();
 }
@@ -3885,10 +4080,7 @@ fn group_pull_explains_when_checkout_succeeds_but_branch_update_fails() {
     let error = core::group_update(other.path(), true)
         .unwrap_err()
         .to_string();
-    assert!(
-        error.contains("Checkout completed, but branch update failed"),
-        "{error}"
-    );
+    assert!(error.contains("检出已完成，但更新分支"), "{error}");
     assert!(error.contains(&old));
     assert!(error.contains(&new));
     assert_eq!(repo.head().unwrap().target().unwrap().to_string(), old);
@@ -4136,7 +4328,7 @@ fn group_fetch_cancel_receipts_keep_successful_remotes_and_prior_errors() {
         let result = &receipts[0].result;
         assert_eq!(result.status, if successful { "partial" } else { "failed" });
         assert!(result.message.contains("b-error"), "{}", result.message);
-        assert!(result.message.contains("before cancellation"));
+        assert!(result.message.contains("（取消前）"));
         assert_eq!(
             result
                 .changes
@@ -4210,7 +4402,7 @@ fn group_pull_fetches_an_upstream_outside_the_remote_fetch_refspec() {
         .unwrap();
     let deleted = core::group_update(other.path(), true).unwrap();
     assert_eq!(deleted.status, "skipped");
-    assert!(deleted.message.contains("missing on remote origin"));
+    assert!(deleted.message.contains("在远端 origin 上不存在"));
     assert!(repo
         .references_glob("refs/angkorgit/group-pull/*")
         .unwrap()
@@ -4294,11 +4486,8 @@ fn group_cancel_preserves_other_receipts_when_a_fetch_repository_path_becomes_in
     assert!(affected
         .result
         .message
-        .contains("Fetched 1 of 2 remotes before cancellation"));
-    assert!(affected
-        .result
-        .message
-        .contains("Could not inspect moved refs"));
+        .contains("已获取 1 / 2 个远端（取消前）"));
+    assert!(affected.result.message.contains("无法检查移动的引用"));
     alias.write(".git", &gitdir);
     release_tx.send(()).unwrap();
     server.join().unwrap();
@@ -5394,7 +5583,7 @@ fn commit_msg_hook_that_empties_the_message_blocks_the_commit() {
     core::stage_all(repo.path()).unwrap();
 
     let err = core::commit(repo.path(), "about to vanish", false).unwrap_err();
-    assert!(err.to_string().contains("empty commit message"), "{err}");
+    assert!(err.to_string().contains("空的提交信息"), "{err}");
     assert_eq!(head_commit(&repo).0, base);
 }
 
@@ -5680,6 +5869,7 @@ fn failing_pre_push_hook_sends_nothing_and_returns_its_output() {
     assert!(bare
         .find_commit(git2::Oid::from_str(&second).unwrap())
         .is_err());
+    drop(bare);
     assert_eq!(
         pre_push_stdin(&local),
         vec![format!(
@@ -5737,7 +5927,7 @@ fn pre_push_runs_for_a_tag_push() {
     recording_pre_push(&local, "exit 0");
 
     let outcome = core::push_tag(local.path(), "origin", "v2", false).unwrap();
-    assert_eq!(outcome.message, "Pushed tag v2 to origin");
+    assert_eq!(outcome.message, "已将标签 v2 推送到 origin");
     assert_eq!(
         pre_push_stdin(&local),
         vec![format!("refs/tags/v2 {first} refs/tags/v2 {ZERO_OID}")]

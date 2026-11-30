@@ -127,7 +127,7 @@ fn discover_ssh_keys(home: Option<&Path>) -> Vec<PathBuf> {
 fn resolved_key_path(path: &str) -> AppResult<PathBuf> {
     let resolved = expand_home(path.trim(), home_dir().as_deref());
     if resolved.as_os_str().is_empty() {
-        return Err(AppError::other("choose a path for the key"));
+        return Err(AppError::other("为密钥选择路径"));
     }
     Ok(resolved)
 }
@@ -137,7 +137,7 @@ pub fn ssh_public_key(path: &str) -> AppResult<String> {
     let public = PathBuf::from(format!("{}.pub", private.display()));
     if !public.exists() {
         return Err(AppError::other(format!(
-            "no public key next to {} — expected {}",
+            "{} 旁边没有公钥——预期为 {}",
             private.display(),
             public.display()
         )));
@@ -164,7 +164,7 @@ pub fn ssh_key_generate(base: &str, comment: &str) -> AppResult<GeneratedKey> {
     let requested = resolved_key_path(base)?;
     let private = free_key_path(&requested, path_in_use).ok_or_else(|| {
         AppError::other(format!(
-            "could not find a free name next to {} — remove some old keys first",
+            "在 {} 旁边找不到可用名称——请先删除一些旧密钥",
             requested.display()
         ))
     })?;
@@ -176,10 +176,10 @@ pub fn ssh_key_generate(base: &str, comment: &str) -> AppResult<GeneratedKey> {
         .args(["-t", "ed25519", "-N", "", "-C", comment, "-f"])
         .arg(&private)
         .output()
-        .map_err(|e| AppError::other(format!("could not run ssh-keygen: {e}")))?;
+        .map_err(|e| AppError::other(format!("无法运行 ssh-keygen：{e}")))?;
     if !output.status.success() {
         return Err(AppError::other(format!(
-            "ssh-keygen failed: {}",
+            "ssh-keygen 失败：{}",
             String::from_utf8_lossy(&output.stderr).trim()
         )));
     }
@@ -205,13 +205,11 @@ pub fn credential_approve(host: &str, username: &str, password: &str) -> AppResu
     child
         .stdin
         .as_mut()
-        .ok_or_else(|| AppError::other("could not write to git credential"))?
+        .ok_or_else(|| AppError::other("无法写入 git 凭据"))?
         .write_all(input.as_bytes())?;
     let status = child.wait()?;
     if !status.success() {
-        return Err(AppError::other(
-            "git credential approve failed — is a credential helper configured?",
-        ));
+        return Err(AppError::other("git 凭据批准失败——是否已配置凭据助手？"));
     }
     Ok(())
 }
@@ -289,8 +287,8 @@ fn refused_account_hint(offered: &Mutex<Option<(String, String)>>) -> String {
     };
     let _ = super::accounts::mark_unverified(&host, &username);
     format!(
-        " The connected {host} account '{username}' was refused — its token may have expired \
-         or been revoked. Reconnect it in Settings → Authentication."
+        " 已关联的 {host} 账户“{username}”被拒绝——其令牌可能已过期 \
+         或已被吊销。请在“设置 → 身份验证”中重新连接。"
     )
 }
 
@@ -303,8 +301,8 @@ pub(crate) fn make_callbacks<'a>() -> RemoteCallbacks<'a> {
         let attempt = attempts.fetch_add(1, Ordering::SeqCst);
         if attempt > 6 {
             return Err(git2::Error::from_str(&format!(
-                "authentication rejected for {url} — the server refused the credentials \
-                 offered by your SSH agent / git credential helper.{}",
+                "{url} 的身份验证被拒绝——服务器拒绝了凭据 \
+                 由你的 SSH 代理 / git 凭据助手提供。{}",
                 refused_account_hint(&offered_account)
             )));
         }
@@ -374,7 +372,7 @@ pub(crate) fn make_callbacks<'a>() -> RemoteCallbacks<'a> {
             }
         }
         Err(git2::Error::from_str(&format!(
-            "no usable authentication for {url} — tried SSH agent, ~/.ssh keys and git \
+            "{url} 没有可用的身份验证——已尝试 SSH 代理、~/.ssh 密钥和 git \
              credential helpers. Check `git credential fill` works for this remote, or add \
              your key to the SSH agent (ssh-add).{}",
             refused_account_hint(&offered_account)
@@ -402,14 +400,12 @@ pub fn add(path: &str, name: &str, url: &str) -> AppResult<()> {
     let name = name.trim();
     let url = url.trim();
     if name.is_empty() || url.is_empty() {
-        return Err(crate::error::AppError::other(
-            "remote name and URL are both required",
-        ));
+        return Err(crate::error::AppError::other("远端名称和 URL 均不能为空"));
     }
     let repo = super::repo::open(path)?;
     if repo.find_remote(name).is_ok() {
         return Err(crate::error::AppError::other(format!(
-            "a remote named '{name}' already exists"
+            "名为“{name}”的远端已存在"
         )));
     }
     repo.remote(name, url)?;
@@ -420,23 +416,407 @@ pub fn edit(path: &str, name: &str, new_name: &str, url: &str) -> AppResult<()> 
     let new_name = new_name.trim();
     let url = url.trim();
     if new_name.is_empty() || url.is_empty() {
-        return Err(crate::error::AppError::other(
-            "remote name and URL are both required",
-        ));
+        return Err(crate::error::AppError::other("远端名称和 URL 均不能为空"));
     }
     let repo = super::repo::open(path)?;
+    let url_changed = repo.find_remote(name)?.url() != Some(url);
     let mut current = name.to_string();
     if new_name != name {
         let _ = repo.remote_rename(name, new_name)?;
+        move_remote_tags(&repo, name, Some(new_name))?;
         current = new_name.to_string();
     }
     repo.remote_set_url(&current, url)?;
+    if url_changed {
+        move_remote_tags(&repo, &current, None)?;
+    }
     Ok(())
 }
 
 pub fn remove(path: &str, name: &str) -> AppResult<()> {
     let repo = super::repo::open(path)?;
     repo.remote_delete(name)?;
+    move_remote_tags(&repo, name, None)?;
+    Ok(())
+}
+
+/// Combined read-only status from one authenticated remote advertisement.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteRefStatus {
+    pub stale_refs: Vec<String>,
+    pub tags: Vec<RemoteTagStatus>,
+}
+
+/// A local tag compared with the selected remote's direct tag object ID.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteTagStatus {
+    pub name: String,
+    pub status: TagSyncStatus,
+}
+
+/// Relationship between a local tag and its remote counterpart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TagSyncStatus {
+    Synced,
+    LocalOnly,
+    Different,
+}
+
+/// Lists absent advertised sources for direct local refs covered by this remote's fetch mappings.
+pub fn stale_refs(path: &str, remote_name: &str) -> AppResult<Vec<String>> {
+    Ok(ref_status(path, remote_name)?.stale_refs)
+}
+
+/// Compares tracking refs and all local tags without fetching or updating local state.
+///
+/// # Errors
+/// Returns errors from opening the repository, reading refs, or querying the remote.
+pub fn ref_status(path: &str, remote_name: &str) -> AppResult<RemoteRefStatus> {
+    let repo = super::repo::open(path)?;
+    let mut remote = repo.find_remote(remote_name)?;
+    let advertised = advertised_refs(&repo, &mut remote)?;
+    let mut stale = Vec::new();
+    for reference in repo.references_glob("refs/remotes/*")? {
+        let reference = reference?;
+        let Some(name) = reference.name() else {
+            continue;
+        };
+        if reference.symbolic_target().is_some() || name.ends_with("/HEAD") {
+            continue;
+        }
+        let sources = fetch_sources(&remote, name)?;
+        if !sources.is_empty()
+            && sources
+                .iter()
+                .all(|source| !advertised.contains_key(source))
+        {
+            stale.push(name.to_owned());
+        }
+    }
+    stale.sort();
+    let mut tags = Vec::new();
+    for reference in repo.references_glob("refs/tags/*")? {
+        let reference = reference?;
+        let name = reference
+            .name()
+            .ok_or_else(|| AppError::other("标签引用不是 UTF-8"))?;
+        let oid = reference
+            .resolve()?
+            .target()
+            .ok_or_else(|| AppError::other("标签引用没有对象 ID"))?;
+        let status = match advertised.get(name) {
+            None => TagSyncStatus::LocalOnly,
+            Some(remote_oid) if *remote_oid == oid => TagSyncStatus::Synced,
+            Some(_) => TagSyncStatus::Different,
+        };
+        tags.push(RemoteTagStatus {
+            name: name.strip_prefix("refs/tags/").unwrap_or(name).to_owned(),
+            status,
+        });
+    }
+    tags.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(RemoteRefStatus {
+        stale_refs: stale,
+        tags,
+    })
+}
+
+fn advertised_refs(
+    repo: &Repository,
+    remote: &mut git2::Remote<'_>,
+) -> AppResult<HashMap<String, git2::Oid>> {
+    Ok(advertised_tag_refs(repo, remote)?
+        .into_iter()
+        .filter(|(name, _)| !name.ends_with("^{}"))
+        .collect())
+}
+
+fn advertised_tag_refs(
+    repo: &Repository,
+    remote: &mut git2::Remote<'_>,
+) -> AppResult<HashMap<String, git2::Oid>> {
+    prime_account_bindings(Some(repo));
+    // A connection guard disconnects on every exit; no fetch or local ref update occurs.
+    let connection = remote.connect_auth(git2::Direction::Fetch, Some(make_callbacks()), None)?;
+    Ok(connection
+        .list()?
+        .iter()
+        .map(|head| (head.name().to_owned(), head.oid()))
+        .collect())
+}
+
+fn ref_pattern_matches(pattern: &str, name: &str) -> bool {
+    match pattern.split_once('*') {
+        Some((prefix, suffix)) => {
+            name.len() >= prefix.len() + suffix.len()
+                && name.starts_with(prefix)
+                && name.ends_with(suffix)
+        }
+        None => pattern == name,
+    }
+}
+
+fn fetch_sources(remote: &git2::Remote<'_>, local_ref: &str) -> AppResult<Vec<String>> {
+    let exclusions: Vec<_> = remote
+        .refspecs()
+        .filter(|spec| spec.direction() == git2::Direction::Fetch)
+        .filter_map(|spec| {
+            spec.str()
+                .and_then(|s| s.strip_prefix('^'))
+                .map(str::to_owned)
+        })
+        .collect();
+    let mut sources = Vec::new();
+    for spec in remote.refspecs() {
+        if spec.direction() != git2::Direction::Fetch
+            || spec.str().is_some_and(|s| s.starts_with('^'))
+            || !spec.dst_matches(local_ref)
+        {
+            continue;
+        }
+        let source = spec.rtransform(local_ref)?;
+        let source = source
+            .as_str()
+            .ok_or_else(|| AppError::other("远端引用不是 UTF-8"))?;
+        if !exclusions
+            .iter()
+            .any(|pattern| ref_pattern_matches(pattern, source))
+        {
+            sources.push(source.to_owned());
+        }
+    }
+    Ok(sources)
+}
+
+/// Rechecks remote absence and deletes only the selected tracking ref under a reference lock.
+pub fn delete_stale_ref(path: &str, ref_name: &str, expected_oid: &str) -> AppResult<OpOutcome> {
+    if !ref_name.starts_with("refs/remotes/")
+        || !git2::Reference::is_valid_name(ref_name)
+        || ref_name.ends_with("/HEAD")
+    {
+        return Err(AppError::other("只能删除有效的远程跟踪引用"));
+    }
+    let expected = git2::Oid::from_str(expected_oid)?;
+    let repo = super::repo::open(path)?;
+    let mut owner = None;
+    for name in repo.remotes()?.iter().flatten() {
+        let remote = repo.find_remote(name)?;
+        let sources = fetch_sources(&remote, ref_name)?;
+        if !sources.is_empty() {
+            if owner.is_some() {
+                return Err(AppError::other("多个远端映射到此引用，无法安全删除"));
+            }
+            owner = Some((name.to_owned(), sources));
+        }
+    }
+    let (remote_name, sources) =
+        owner.ok_or_else(|| AppError::other("此引用没有所属远端的抓取映射"))?;
+    let mut remote = repo.find_remote(&remote_name)?;
+    let advertised = advertised_refs(&repo, &mut remote)?;
+    if sources.iter().any(|source| advertised.contains_key(source)) {
+        return Ok(OpOutcome {
+            status: "skipped".into(),
+            message: format!("远端分支已恢复，已跳过删除 {ref_name}"),
+        });
+    }
+    let mut transaction = repo.transaction()?;
+    transaction.lock_ref(ref_name)?;
+    // Read after locking: a concurrent fetch cannot replace the ref between comparison and removal.
+    let reference = repo.find_reference(ref_name)?;
+    if reference.symbolic_target().is_some() || reference.target() != Some(expected) {
+        return Err(AppError::other("本地引用已变化，请刷新后重试"));
+    }
+    transaction.remove(ref_name)?;
+    transaction.commit()?;
+    Ok(OpOutcome {
+        status: "ok".into(),
+        message: format!("已删除远程跟踪引用 {ref_name}"),
+    })
+}
+
+/// Deletes the selected commit's local and tracked remote tag sources.
+///
+/// Each remote is checked again before pushing; failed sources remain available for retry.
+pub fn tag_delete_sources(path: &str, name: &str, oid: &str) -> AppResult<OpOutcome> {
+    let tag_ref = format!("refs/tags/{name}");
+    if name.is_empty() || !git2::Reference::is_valid_name(&tag_ref) {
+        return Err(AppError::other("无效的标签名称"));
+    }
+    if oid.len() != 40 {
+        return Err(AppError::other("需要完整的提交对象 ID"));
+    }
+    let expected = git2::Oid::from_str(oid)?;
+    let repo = super::repo::open(path)?;
+    repo.find_commit(expected)?;
+    let mut failures = Vec::new();
+    let mut deleted = 0;
+    // Discover first, so partial failures cannot prevent other sources from being attempted.
+    let mut sources = Vec::new();
+    for remote in repo.remotes()?.iter().flatten() {
+        let tracking = format!("{}{name}", remote_tag_prefix(remote));
+        match repo.find_reference(&tracking) {
+            Ok(reference) => {
+                if reference.peel_to_commit()?.id() == expected {
+                    sources.push((remote.to_owned(), tracking, reference.resolve()?.target()));
+                }
+            }
+            Err(error) if error.code() == git2::ErrorCode::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    for (name, tracking, raw) in sources {
+        let result = (|| -> AppResult<()> {
+            let mut remote = repo.find_remote(&name)?;
+            // A separate push URL may point at a different repository from the fetch URL.
+            let url = remote
+                .pushurl()
+                .or_else(|| remote.url())
+                .ok_or_else(|| AppError::other("远端没有推送 URL"))?;
+            let mut endpoint = repo.remote_anonymous(url)?;
+            let advertised = advertised_tag_refs(&repo, &mut endpoint)?;
+            let Some(raw_remote) = advertised.get(&tag_ref) else {
+                // Already absent is a successful deletion; remove only our unchanged snapshot.
+                return remove_tag_ref(&repo, &tracking, raw);
+            };
+            let peeled = advertised
+                .get(&format!("{tag_ref}^{{}}"))
+                .unwrap_or(raw_remote);
+            if *peeled != expected {
+                return Err(AppError::other("远端标签已移至其他提交，已保留"));
+            }
+            let pre_push = PrePush::prepare(&repo, &remote, true)?;
+            send_with_lease(
+                &repo,
+                &mut remote,
+                &name,
+                &[format!(":{tag_ref}")],
+                &pre_push,
+                Some((&tag_ref, *raw_remote)),
+            )?;
+            remove_tag_ref(&repo, &tracking, raw)?;
+            Ok(())
+        })();
+        match result {
+            Ok(()) => deleted += 1,
+            Err(error) => failures.push(format!("{name}: {error}")),
+        }
+    }
+    let local = (|| -> AppResult<bool> {
+        let mut transaction = repo.transaction()?;
+        transaction.lock_ref(&tag_ref)?;
+        let reference = match repo.find_reference(&tag_ref) {
+            Ok(reference) => reference,
+            Err(error) if error.code() == git2::ErrorCode::NotFound => return Ok(false),
+            Err(error) => return Err(error.into()),
+        };
+        if reference.symbolic_target().is_some() || reference.peel_to_commit()?.id() != expected {
+            return Ok(false);
+        }
+        transaction.remove(&tag_ref)?;
+        transaction.commit()?;
+        Ok(true)
+    })();
+    match local {
+        Ok(true) => deleted += 1,
+        Ok(false) => {}
+        Err(error) => failures.push(format!("本地: {error}")),
+    }
+    if !failures.is_empty() {
+        return Err(AppError::other(format!(
+            "已删除 {deleted} 个标签来源；失败：{}",
+            failures.join("; ")
+        )));
+    }
+    Ok(OpOutcome {
+        status: if deleted == 0 { "skipped" } else { "ok" }.into(),
+        message: format!("已删除标签 {name} 的 {deleted} 个来源"),
+    })
+}
+
+fn remove_tag_ref(repo: &Repository, name: &str, expected: Option<git2::Oid>) -> AppResult<()> {
+    let mut transaction = repo.transaction()?;
+    transaction.lock_ref(name)?;
+    match repo.find_reference(name) {
+        Ok(reference) => {
+            if reference.symbolic_target().is_some() || reference.target() != expected {
+                return Err(AppError::other("远端删除成功，但跟踪引用已变化，请刷新"));
+            }
+            transaction.remove(name)?;
+            transaction.commit()?;
+        }
+        Err(error) if error.code() == git2::ErrorCode::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    Ok(())
+}
+
+pub(crate) fn remote_tag_prefix(remote: &str) -> String {
+    use std::fmt::Write;
+    let mut encoded = String::with_capacity(remote.len() * 2);
+    for byte in remote.bytes() {
+        write!(&mut encoded, "{byte:02x}").expect("writing to String cannot fail");
+    }
+    format!("refs/angkorgit/remote-tags/{encoded}/tags/")
+}
+
+pub(crate) fn remote_tag_source(repo: &Repository, name: &str) -> Option<(String, String)> {
+    name.strip_prefix("refs/angkorgit/remote-tags/")?;
+    repo.remotes().ok()?.iter().flatten().find_map(|remote| {
+        name.strip_prefix(&remote_tag_prefix(remote))
+            .map(|tag| (remote.to_owned(), tag.to_owned()))
+    })
+}
+
+fn move_remote_tags(repo: &Repository, old: &str, new: Option<&str>) -> AppResult<()> {
+    let prefix = remote_tag_prefix(old);
+    for reference in repo.references_glob(&format!("{prefix}*"))? {
+        let mut reference = reference?;
+        if let Some(new) = new {
+            let suffix = reference
+                .name()
+                .and_then(|name| name.strip_prefix(&prefix))
+                .ok_or_else(|| AppError::other("invalid remote tag reference"))?;
+            reference.rename(
+                &format!("{}{suffix}", remote_tag_prefix(new)),
+                true,
+                "rename remote tags",
+            )?;
+        } else {
+            reference.delete()?;
+        }
+    }
+    Ok(())
+}
+
+fn sync_remote_tags(
+    repo: &Repository,
+    name: &str,
+    tags: &HashMap<String, git2::Oid>,
+) -> AppResult<()> {
+    let prefix = remote_tag_prefix(name);
+    for (reference, oid) in tags {
+        let Some(tag) = reference.strip_prefix(&prefix) else {
+            continue;
+        };
+        // Preserve Git's convenient creation of new local tags without moving existing tags.
+        match repo.reference(&format!("refs/tags/{tag}"), *oid, false, "fetch new tag") {
+            Ok(_) => {}
+            Err(error) if error.code() == git2::ErrorCode::Exists => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    for reference in repo.references_glob(&format!("{prefix}*"))? {
+        let mut reference = reference?;
+        if reference
+            .name()
+            .is_some_and(|name| !tags.contains_key(name))
+        {
+            reference.delete()?;
+        }
+    }
     Ok(())
 }
 
@@ -446,16 +826,65 @@ pub fn fetch(path: &str, remote_name: &str, tags: bool, prune: bool) -> AppResul
     let mut remote = repo.find_remote(remote_name)?;
     let mut opts = FetchOptions::new();
     opts.remote_callbacks(make_callbacks());
-    if tags {
-        opts.download_tags(AutotagOption::All);
-    }
+    // Override remote.tagOpt=--tags: implicit tag updates must never overwrite local tags.
+    opts.download_tags(AutotagOption::Auto);
     if prune {
         opts.prune(git2::FetchPrune::On);
     }
-    remote.fetch(&[] as &[&str], Some(&mut opts), None)?;
+    if tags {
+        let mut refspecs: Vec<String> = remote
+            .fetch_refspecs()?
+            .iter()
+            .flatten()
+            .map(str::to_owned)
+            .collect();
+        refspecs.push(format!("+refs/tags/*:{}*", remote_tag_prefix(remote_name)));
+        opts.download_tags(AutotagOption::None);
+        remote.download(&refspecs, Some(&mut opts))?;
+        remote.disconnect()?;
+        // Disable implicit tags so libgit2 honors the isolated tag destinations.
+        // Capture this operation's tag set, including unchanged refs, without shared FETCH_HEAD.
+        let prefix = remote_tag_prefix(remote_name);
+        let mut tags = HashMap::new();
+        let mut updates = RemoteCallbacks::new();
+        updates.update_tips(|name, _, oid| {
+            if name.starts_with(&prefix) {
+                tags.insert(name.to_owned(), oid);
+            }
+            true
+        });
+        remote.update_tips(
+            Some(&mut updates),
+            git2::RemoteUpdateFlags::UPDATE_FETCHHEAD | git2::RemoteUpdateFlags::REPORT_UNCHANGED,
+            AutotagOption::None,
+            Some(&format!("fetch {remote_name}")),
+        )?;
+        drop(updates);
+        sync_remote_tags(&repo, remote_name, &tags)?;
+        let config = repo.config()?;
+        let configured_prune = config
+            .get_bool(&format!("remote.{remote_name}.prune"))
+            .or_else(|error| {
+                if error.code() == git2::ErrorCode::NotFound {
+                    config.get_bool("fetch.prune")
+                } else {
+                    Err(error)
+                }
+            });
+        let configured_prune = match configured_prune {
+            Ok(value) => value,
+            Err(error) if error.code() == git2::ErrorCode::NotFound => false,
+            Err(error) => return Err(error.into()),
+        };
+        if prune || configured_prune {
+            remote.prune(None)?;
+        }
+    } else {
+        remote.fetch(&[] as &[&str], Some(&mut opts), None)?;
+    }
     Ok(OpOutcome {
         status: "ok".into(),
-        message: format!("Fetched {remote_name}"),
+        message: format!("已拉取 {remote_name}"),
     })
 }
 
@@ -476,7 +905,7 @@ pub fn group_update_controlled(
         }
         Err(_) if control.is_cancelled() && !control.has_completed(path) => Ok(GroupUpdateResult {
             status: "cancelled".into(),
-            message: "Cancelled before completing the repository update".into(),
+            message: "完成仓库更新前已取消".into(),
             changes: Vec::new(),
             ..Default::default()
         }),
@@ -493,7 +922,7 @@ fn group_update_inner(
     if !Path::new(path).is_dir() {
         return Ok(GroupUpdateResult {
             status: "skipped".into(),
-            message: "Repository folder no longer exists".into(),
+            message: "仓库文件夹已不存在".into(),
             changes: Vec::new(),
             ..Default::default()
         });
@@ -508,7 +937,7 @@ fn group_update_inner(
     if !pull {
         let names: Vec<String> = repo.remotes()?.iter().flatten().map(String::from).collect();
         if names.is_empty() {
-            return Ok(result("skipped", "No remotes configured".into()));
+            return Ok(result("skipped", "未配置任何远端".into()));
         }
         let mut progress = FetchProgress {
             before: Arc::new(fetched_refs(&repo)?),
@@ -540,58 +969,46 @@ fn group_update_inner(
     }
 
     if repo.is_bare() {
-        return Ok(result(
-            "skipped",
-            "Bare repository has no working tree".into(),
-        ));
+        return Ok(result("skipped", "裸仓库没有工作树".into()));
     }
     if repo.state() != git2::RepositoryState::Clean {
-        return Ok(result(
-            "skipped",
-            "An unfinished Git operation is in progress".into(),
-        ));
+        return Ok(result("skipped", "有未完成的 Git 操作正在进行".into()));
     }
     if repo.head_detached()? {
-        return Ok(result("skipped", "HEAD is detached".into()));
+        return Ok(result("skipped", "HEAD 处于游离状态".into()));
     }
     let head = match repo.head() {
         Ok(head) => head,
         Err(error) if error.code() == git2::ErrorCode::UnbornBranch => {
-            return Ok(result("skipped", "Branch has no commits yet".into()));
+            return Ok(result("skipped", "分支尚无提交".into()));
         }
         Err(error) => return Err(error.into()),
     };
     let refname = head
         .name()
-        .ok_or_else(|| AppError::other("Invalid HEAD name"))?
+        .ok_or_else(|| AppError::other("无效的 HEAD 名称"))?
         .to_string();
     let branch_name = head.shorthand().unwrap_or(&refname).to_string();
     let merge_ref = match repo.branch_upstream_merge(&refname) {
         Ok(name) => name
             .as_str()
-            .ok_or_else(|| AppError::other("Invalid upstream merge ref"))?
+            .ok_or_else(|| AppError::other("无效的上游合并引用"))?
             .to_string(),
         Err(error) if error.code() == git2::ErrorCode::NotFound => {
-            return Ok(result(
-                "skipped",
-                format!("{branch_name} has no upstream configured"),
-            ));
+            return Ok(result("skipped", format!("{branch_name} 未配置上游")));
         }
         Err(error) => return Err(error.into()),
     };
     let remote = match repo.branch_upstream_remote(&refname) {
         Ok(remote) => remote,
         Err(error) if error.code() == git2::ErrorCode::NotFound => {
-            return Ok(result(
-                "skipped",
-                format!("{branch_name} has no upstream configured"),
-            ));
+            return Ok(result("skipped", format!("{branch_name} 未配置上游")));
         }
         Err(error) => return Err(error.into()),
     };
     let remote = remote
         .as_str()
-        .ok_or_else(|| AppError::other("Invalid upstream remote"))?;
+        .ok_or_else(|| AppError::other("无效的上游远端"))?;
     let tracking_ref = if remote == "." {
         Some(merge_ref.clone())
     } else {
@@ -599,7 +1016,7 @@ fn group_update_inner(
             Ok(_) => match repo.branch_upstream_name(&refname) {
                 Ok(name) => Some(
                     name.as_str()
-                        .ok_or_else(|| AppError::other("Invalid upstream name"))?
+                        .ok_or_else(|| AppError::other("无效的上游名称"))?
                         .to_string(),
                 ),
                 Err(error) if error.code() == git2::ErrorCode::NotFound => None,
@@ -634,7 +1051,7 @@ fn group_update_inner(
                 {
                     return Ok(result(
                         "skipped",
-                        format!("Configured upstream {upstream_ref} is missing on remote {remote}"),
+                        format!("配置的上游 {upstream_ref} 在远端 {remote} 上不存在"),
                     ));
                 }
                 return Err(error);
@@ -651,7 +1068,7 @@ fn group_update_inner(
             Err(error) if error.code() == git2::ErrorCode::NotFound => {
                 return Ok(result(
                     "skipped",
-                    format!("Configured upstream {upstream_ref} is missing after fetch"),
+                    format!("获取后找不到配置的上游 {upstream_ref}"),
                 ));
             }
             Err(error) => return Err(error.into()),
@@ -663,14 +1080,17 @@ fn group_update_inner(
         return Ok(result(
             "up_to_date",
             if ahead == 0 {
-                format!("{branch_name} is already up to date")
+                format!("{branch_name} 已是最新")
             } else {
-                format!("{branch_name} is ahead by {ahead} commit(s); nothing to pull")
+                format!("{branch_name} 领先 {ahead} 个提交，无需拉取")
             },
         ));
     }
     if ahead > 0 {
-        return Ok(result("skipped", format!("{branch_name} has diverged ({ahead} ahead, {behind} behind); fast-forward unavailable")));
+        return Ok(result(
+            "skipped",
+            format!("{branch_name} 已分叉（领先 {ahead}，落后 {behind}），无法快进"),
+        ));
     }
     if !submodules.is_empty() {
         super::submodule::download_missing(&repo, &target.tree()?, &submodules, &|| {
@@ -683,10 +1103,7 @@ fn group_update_inner(
         || current.target() != Some(old)
         || repo.state() != git2::RepositoryState::Clean
     {
-        return Ok(result(
-            "skipped",
-            "Repository changed during fetch; try again".into(),
-        ));
+        return Ok(result("skipped", "获取期间仓库发生变化，请重试".into()));
     }
     let checkout = control.with_active_result(path, || {
         super::branch::set_orig_head(&repo, old)?;
@@ -694,10 +1111,7 @@ fn group_update_inner(
         checkout.safe();
         if let Err(error) = repo.checkout_tree(target.as_object(), Some(&mut checkout)) {
             if error.code() == git2::ErrorCode::Conflict {
-                return Ok(result(
-                    "skipped",
-                    format!("Local changes prevent checkout: {error}"),
-                ));
+                return Ok(result("skipped", format!("本地更改阻止检出：{error}")));
             }
             return Err(error.into());
         }
@@ -707,9 +1121,9 @@ fn group_update_inner(
             })
             .map_err(|error| {
                 AppError::other(format!(
-                    "Checkout completed, but branch update failed for {branch_name}: {error}. \
-                 The working tree is at {new}; the branch may still point at {old}. \
-                 Inspect HEAD and working-tree changes before retrying."
+                    "检出已完成，但更新分支 {branch_name} 失败：{error}。\
+                 工作树位于 {new}，分支可能仍指向 {old}。\
+                 重试前请检查 HEAD 与工作树更改。"
                 ))
             })?;
         super::submodule::follow_recorded(path, &submodules, false);
@@ -723,7 +1137,7 @@ fn group_update_inner(
         );
         Ok(GroupUpdateResult {
             status: "ok".into(),
-            message: format!("Fast-forwarded {branch_name} by {behind} commit(s)"),
+            message: format!("已将 {branch_name} 快进 {behind} 个提交"),
             changes: vec![RefMovement {
                 name: branch_name,
                 old_oid: Some(old.to_string()),
@@ -779,16 +1193,34 @@ fn group_fetch(
     callbacks.sideband_progress(|_| !control.is_cancelled());
     let mut options = FetchOptions::new();
     options.remote_callbacks(callbacks);
-    let refspecs: Vec<String> = upstream
+    options.download_tags(AutotagOption::Auto);
+    let mut refspecs: Vec<String> = upstream
         .map(|(source, target)| format!("+{source}:{target}"))
         .into_iter()
         .collect();
+    if upstream.is_none() {
+        refspecs = remote
+            .fetch_refspecs()?
+            .iter()
+            .flatten()
+            .map(str::to_owned)
+            .collect();
+    }
+    if !anonymous {
+        refspecs.push(format!("+refs/tags/*:{}*", remote_tag_prefix(name)));
+        options.download_tags(AutotagOption::None);
+    }
     remote.download(&refspecs, Some(&mut options))?;
     remote.disconnect()?;
     let mut apply = || -> AppResult<()> {
         let received = AtomicBool::new(upstream.is_none());
+        let prefix = remote_tag_prefix(name);
+        let mut tags = HashMap::new();
         let mut updates = RemoteCallbacks::new();
-        updates.update_tips(|name, _, _| {
+        updates.update_tips(|name, _, oid| {
+            if name.starts_with(&prefix) {
+                tags.insert(name.to_owned(), oid);
+            }
             if upstream.is_some_and(|(_, target)| name == target) {
                 received.store(true, Ordering::SeqCst);
             }
@@ -797,14 +1229,22 @@ fn group_fetch(
         remote.update_tips(
             Some(&mut updates),
             git2::RemoteUpdateFlags::UPDATE_FETCHHEAD | git2::RemoteUpdateFlags::REPORT_UNCHANGED,
-            AutotagOption::Unspecified,
+            if anonymous {
+                AutotagOption::Auto
+            } else {
+                AutotagOption::None
+            },
             None,
         )?;
+        drop(updates);
+        if !anonymous {
+            sync_remote_tags(repo, name, &tags)?;
+        }
         if !received.load(Ordering::SeqCst) {
             return Err(git2::Error::new(
                 git2::ErrorCode::NotFound,
                 git2::ErrorClass::Reference,
-                "Configured upstream was not received from the remote",
+                "未从远端收到配置的上游",
             )
             .into());
         }
@@ -875,15 +1315,12 @@ pub(super) fn fetch_progress_summary(
     } else {
         "failed"
     };
-    let mut message = format!(
-        "Fetched {} of {} remotes",
-        progress.succeeded, progress.total
-    );
+    let mut message = format!("已获取 {} / {} 个远端", progress.succeeded, progress.total);
     if cancelled && progress.succeeded < progress.total {
-        message.push_str(" before cancellation");
+        message.push_str("（取消前）");
     }
     if !progress.failures.is_empty() {
-        message.push_str(&format!(". Failed: {}", progress.failures.join("; ")));
+        message.push_str(&format!("。失败：{}", progress.failures.join("; ")));
     }
     GroupUpdateResult {
         status: status.into(),
@@ -927,7 +1364,12 @@ fn fetched_refs(repo: &Repository) -> AppResult<HashMap<String, git2::Oid>> {
     let mut refs = HashMap::new();
     for reference in repo.references()? {
         let reference = reference?;
-        if reference.is_remote() || reference.is_tag() {
+        if reference.is_remote()
+            || reference.is_tag()
+            || reference
+                .name()
+                .is_some_and(|name| name.starts_with("refs/angkorgit/remote-tags/"))
+        {
             if let (Some(name), Some(oid)) = (reference.name(), reference.target()) {
                 refs.insert(name.to_string(), oid);
             }
@@ -952,7 +1394,7 @@ pub(crate) fn pull_with_hooks(
     let head = repo.head()?;
     let branch_name = head
         .shorthand()
-        .ok_or_else(|| AppError::other("HEAD is detached; cannot pull"))?
+        .ok_or_else(|| AppError::other("HEAD 处于游离状态；无法拉取"))?
         .to_string();
     let branch = repo.find_branch(&branch_name, git2::BranchType::Local)?;
     let upstream_name = pull_source(&repo, &branch, &branch_name, remote_name)?;
@@ -960,11 +1402,11 @@ pub(crate) fn pull_with_hooks(
     let local_oid = branch
         .get()
         .target()
-        .ok_or_else(|| AppError::other("branch has no target"))?;
+        .ok_or_else(|| AppError::other("分支没有目标"))?;
     let upstream_oid = upstream
         .get()
         .target()
-        .ok_or_else(|| AppError::other("upstream has no target"))?;
+        .ok_or_else(|| AppError::other("上游没有目标"))?;
     let (ahead, behind) = repo.graph_ahead_behind(local_oid, upstream_oid)?;
     let rebase = match mode {
         Some("rebase") => true,
@@ -1001,7 +1443,7 @@ pub(super) fn pull_source(
         if tracked_remote.as_deref() == Some(remote_name) {
             return Ok(upstream
                 .name()?
-                .ok_or_else(|| AppError::other("invalid upstream name"))?
+                .ok_or_else(|| AppError::other("无效的上游名称"))?
                 .to_string());
         }
     }
@@ -1013,7 +1455,7 @@ pub(super) fn pull_source(
         return Ok(same_name);
     }
     Err(AppError::other(format!(
-        "{remote_name} has no branch {branch_name}"
+        "{remote_name} 上没有分支 {branch_name}"
     )))
 }
 
@@ -1066,7 +1508,7 @@ pub fn push(
         None => repo
             .head()?
             .shorthand()
-            .ok_or_else(|| AppError::other("HEAD is detached; cannot push"))?
+            .ok_or_else(|| AppError::other("HEAD 处于游离状态；无法推送"))?
             .to_string(),
     };
 
@@ -1092,7 +1534,7 @@ pub fn push(
         return Ok(with_hook_warning(
             OpOutcome {
                 status: "up_to_date".into(),
-                message: format!("{branch_name} is already up to date on {remote_name}"),
+                message: format!("{branch_name} 在 {remote_name} 上已是最新"),
             },
             &pre_push,
         ));
@@ -1105,8 +1547,8 @@ pub fn push(
         OpOutcome {
             status: "ok".into(),
             message: format!(
-                "Pushed {branch_name} to {remote_name}{}",
-                if force { " (forced)" } else { "" }
+                "已将 {branch_name} 推送到 {remote_name}{}",
+                if force { "（强制）" } else { "" }
             ),
         },
         &pre_push,
@@ -1124,7 +1566,7 @@ pub fn push_specs(
         remote_name,
         refspecs,
         no_verify,
-        format!("Pushed to {remote_name}"),
+        format!("已推送到 {remote_name}"),
     )
 }
 
@@ -1152,7 +1594,7 @@ fn with_hook_warning(outcome: OpOutcome, pre_push: &PrePush) -> OpOutcome {
     match &pre_push.warning {
         Some(warning) => OpOutcome {
             status: "hooks_skipped".into(),
-            message: format!("{}. {warning}", outcome.message),
+            message: format!("{}。{warning}", outcome.message),
         },
         None => outcome,
     }
@@ -1173,12 +1615,39 @@ fn send(
     refspecs: &[String],
     pre_push: &PrePush,
 ) -> AppResult<()> {
+    send_with_lease(repo, remote, remote_name, refspecs, pre_push, None)
+}
+
+fn send_with_lease(
+    repo: &Repository,
+    remote: &mut git2::Remote<'_>,
+    remote_name: &str,
+    refspecs: &[String],
+    pre_push: &PrePush,
+    lease: Option<(&str, git2::Oid)>,
+) -> AppResult<()> {
     prime_account_bindings(Some(repo));
     let hook_failure: RefCell<Option<AppError>> = RefCell::new(None);
     let approved: RefCell<Option<String>> = RefCell::new(None);
-    let mut sent = send_once(repo, remote, refspecs, pre_push, &hook_failure, &approved);
+    let mut sent = send_once(
+        repo,
+        remote,
+        refspecs,
+        pre_push,
+        &hook_failure,
+        &approved,
+        lease,
+    );
     if sent.as_ref().is_err_and(connection_broke) && approved.borrow().is_some() {
-        sent = send_once(repo, remote, refspecs, pre_push, &hook_failure, &approved);
+        sent = send_once(
+            repo,
+            remote,
+            refspecs,
+            pre_push,
+            &hook_failure,
+            &approved,
+            lease,
+        );
     }
     if let Some(error) = hook_failure.take() {
         return Err(error);
@@ -1220,6 +1689,7 @@ fn send_once(
     pre_push: &PrePush,
     hook_failure: &RefCell<Option<AppError>>,
     approved: &RefCell<Option<String>>,
+    lease: Option<(&str, git2::Oid)>,
 ) -> Result<Sent, git2::Error> {
     let rejected: Arc<Mutex<Vec<(String, String)>>> = Default::default();
     let server_said: Arc<Mutex<Vec<u8>>> = Default::default();
@@ -1245,8 +1715,19 @@ fn send_once(
             true
         });
     }
-    if pre_push.active() {
+    {
         callbacks.push_negotiation(|updates| {
+            if let Some((name, expected)) = lease {
+                if !updates
+                    .iter()
+                    .any(|update| update.dst_refname() == Some(name) && update.src() == expected)
+                {
+                    return Err(git2::Error::from_str("远端标签已变化，已停止删除"));
+                }
+            }
+            if !pre_push.active() {
+                return Ok(());
+            }
             let refs: Vec<PushedRef> = updates
                 .iter()
                 .map(|update| {
@@ -1311,21 +1792,20 @@ pub(crate) fn rejection_message(
 ) -> String {
     let describe = |(refname, reason): &(String, String)| {
         let (kind, name) = if let Some(tag) = refname.strip_prefix("refs/tags/") {
-            ("tag", tag)
+            ("标签", tag)
         } else if let Some(branch) = refname.strip_prefix("refs/heads/") {
-            ("branch", branch)
+            ("分支", branch)
         } else {
-            ("ref", refname.as_str())
+            ("引用", refname.as_str())
         };
         format!("{kind} {name} ({reason})")
     };
     let list = rejected.iter().map(describe).collect::<Vec<_>>().join(", ");
     let mut message = format!(
-        "{remote_name} rejected {list}. Nothing else from this push was rolled back; fix the \
-         rejected ref and push again."
+        "{remote_name} 拒绝了 {list}。此次推送的其他内容均未回滚；请修复被拒的引用后重新推送。"
     );
     if !server_said.is_empty() {
-        message.push_str("\nThe server said:\n");
+        message.push_str("\n服务器返回：\n");
         message.push_str(&server_said.join("\n"));
     }
     message
@@ -1345,12 +1825,12 @@ pub(crate) fn pull_branch_with_hooks(
     let (upstream_name, remote_name) = {
         let repo = super::repo::open(path)?;
         let branch = repo.find_branch(branch_name, git2::BranchType::Local)?;
-        let upstream = branch.upstream().map_err(|_| {
-            AppError::other(format!("branch {branch_name} has no upstream to pull from"))
-        })?;
+        let upstream = branch
+            .upstream()
+            .map_err(|_| AppError::other(format!("分支 {branch_name} 没有可拉取的上游")))?;
         let upstream_name = upstream
             .name()?
-            .ok_or_else(|| AppError::other("invalid upstream name"))?
+            .ok_or_else(|| AppError::other("无效的上游名称"))?
             .to_string();
         let remote_name = upstream_name
             .split('/')
@@ -1382,38 +1862,35 @@ pub(crate) fn pull_branch_with_hooks(
     let local_oid = branch
         .get()
         .target()
-        .ok_or_else(|| AppError::other("branch has no target"))?;
+        .ok_or_else(|| AppError::other("分支没有目标"))?;
     let upstream_oid = upstream
         .get()
         .target()
-        .ok_or_else(|| AppError::other("upstream has no target"))?;
+        .ok_or_else(|| AppError::other("上游没有目标"))?;
 
     if local_oid == upstream_oid {
         return Ok(OpOutcome {
             status: "up_to_date".into(),
-            message: format!("{branch_name} is already up to date"),
+            message: format!("{branch_name} 已是最新"),
         });
     }
     let (ahead, behind) = repo.graph_ahead_behind(local_oid, upstream_oid)?;
     if behind == 0 {
         return Ok(OpOutcome {
             status: "up_to_date".into(),
-            message: format!("{branch_name} is ahead of {upstream_name} — nothing to pull"),
+            message: format!("{branch_name} 领先 {upstream_name}——无需拉取"),
         });
     }
     if ahead > 0 {
         return Err(AppError::other(format!(
-            "{branch_name} has diverged from {upstream_name} — check it out to merge"
+            "{branch_name} 与 {upstream_name} 已分叉——请将其检出以合并"
         )));
     }
     let mut reference = repo.find_reference(&format!("refs/heads/{branch_name}"))?;
-    reference.set_target(
-        upstream_oid,
-        &format!("pull: fast-forward to {upstream_name}"),
-    )?;
+    reference.set_target(upstream_oid, &format!("拉取：快进到 {upstream_name}"))?;
     Ok(OpOutcome {
         status: "fast_forward".into(),
-        message: format!("Fast-forwarded {branch_name} to {upstream_name}"),
+        message: format!("已将 {branch_name} 快进到 {upstream_name}"),
     })
 }
 
@@ -1427,15 +1904,11 @@ pub fn checkout_remote_ref(
     track: bool,
 ) -> AppResult<()> {
     if !source_ref.starts_with("refs/") {
-        return Err(AppError::other(
-            "the source ref must be fully qualified (refs/…)",
-        ));
+        return Err(AppError::other("源引用必须是完全限定形式（refs/…）"));
     }
     let branch_ref = format!("refs/heads/{local_branch}");
     if !git2::Reference::is_valid_name(&branch_ref) {
-        return Err(AppError::other(format!(
-            "'{local_branch}' is not a valid branch name"
-        )));
+        return Err(AppError::other(format!("“{local_branch}”不是有效的分支名")));
     }
 
     let repo = super::repo::open(path)?;
@@ -1446,6 +1919,7 @@ pub fn checkout_remote_ref(
         let mut remote = repo.find_remote(remote_name)?;
         let mut opts = FetchOptions::new();
         opts.remote_callbacks(make_callbacks());
+        opts.download_tags(AutotagOption::Auto);
         remote.fetch(&[refspec.as_str()], Some(&mut opts), None)?;
         drop(remote);
         let target = repo
@@ -1463,6 +1937,7 @@ pub fn checkout_remote_ref(
         let mut remote = repo.find_remote(remote_name)?;
         let mut opts = FetchOptions::new();
         opts.remote_callbacks(make_callbacks());
+        opts.download_tags(AutotagOption::Auto);
         remote.fetch(&[refspec.as_str()], Some(&mut opts), None)?;
     }
     let target = repo.find_reference(PR_HEAD_TMP_REF)?.peel_to_commit()?.id();
@@ -1486,8 +1961,8 @@ fn point_branch_and_checkout(
     {
         if current != target && !repo.graph_descendant_of(target, current)? {
             return Err(AppError::other(format!(
-                "local branch {local_branch} has commits that are not on the pull request — \
-                 delete or rename it first"
+                "本地分支 {local_branch} 有不在该拉取请求上的提交—— \
+                 请先将其删除或重命名"
             )));
         }
     }
@@ -1506,7 +1981,17 @@ pub fn push_tag(path: &str, remote_name: &str, tag: &str, no_verify: bool) -> Ap
         remote_name,
         &[format!("refs/tags/{tag}:refs/tags/{tag}")],
         no_verify,
-        format!("Pushed tag {tag} to {remote_name}"),
+        format!("已将标签 {tag} 推送到 {remote_name}"),
+    )
+}
+
+pub fn delete_remote_tag(path: &str, remote_name: &str, tag: &str) -> AppResult<OpOutcome> {
+    push_specs_as(
+        path,
+        remote_name,
+        &[format!(":refs/tags/{tag}")],
+        true,
+        format!("已从 {remote_name} 删除标签 {tag}"),
     )
 }
 
@@ -1557,6 +2042,138 @@ pub fn checkout_head_force(repo: &Repository) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn remote_tag_namespaces_follow_remote_lifecycle() {
+        let dir = std::env::temp_dir().join(format!(
+            "angkorgit-remote-tags-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let repo = git2::Repository::init(&dir).unwrap();
+        let oid = repo.blob(b"tag target").unwrap();
+        for name in ["origin", "origin/team", "origin-team"] {
+            repo.remote(name, "https://example.com/repo.git").unwrap();
+            let reference = format!("{}release/v1", super::remote_tag_prefix(name));
+            repo.reference(&reference, oid, false, "fixture").unwrap();
+            assert_eq!(
+                super::remote_tag_source(&repo, &reference),
+                Some((name.to_owned(), "release/v1".to_owned()))
+            );
+        }
+        let path = dir.to_str().unwrap();
+        super::edit(
+            path,
+            "origin/team",
+            "upstream/team",
+            "https://example.com/repo.git",
+        )
+        .unwrap();
+        assert!(repo
+            .find_reference(&format!(
+                "{}release/v1",
+                super::remote_tag_prefix("origin/team")
+            ))
+            .is_err());
+        assert!(repo
+            .find_reference(&format!(
+                "{}release/v1",
+                super::remote_tag_prefix("upstream/team")
+            ))
+            .is_ok());
+        super::remove(path, "upstream/team").unwrap();
+        assert!(repo
+            .find_reference(&format!(
+                "{}release/v1",
+                super::remote_tag_prefix("upstream/team")
+            ))
+            .is_err());
+        for name in ["origin", "origin-team"] {
+            assert!(repo
+                .find_reference(&format!("{}release/v1", super::remote_tag_prefix(name)))
+                .is_ok());
+        }
+        super::edit(
+            path,
+            "origin",
+            "origin",
+            "https://example.com/different.git",
+        )
+        .unwrap();
+        assert!(repo
+            .find_reference(&format!("{}release/v1", super::remote_tag_prefix("origin")))
+            .is_err());
+        assert!(repo
+            .find_reference(&format!(
+                "{}release/v1",
+                super::remote_tag_prefix("origin-team")
+            ))
+            .is_ok());
+        drop(repo);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn delete_lease_rejects_remote_change_during_push_negotiation() {
+        let dir = std::env::temp_dir().join(format!(
+            "angkorgit-tag-lease-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let repo = Repository::init(dir.join("local")).unwrap();
+        let bare = Repository::init_bare(dir.join("remote.git")).unwrap();
+        let sig = git2::Signature::now("Test", "test@example.com").unwrap();
+        let tree = bare
+            .find_tree(bare.treebuilder(None).unwrap().write().unwrap())
+            .unwrap();
+        let commit = bare.commit(None, &sig, &sig, "commit", &tree, &[]).unwrap();
+        let object = bare.find_object(commit, None).unwrap();
+        let advertised = bare.tag("v1", &object, &sig, "before", false).unwrap();
+        let moved = bare
+            .tag("v1", &object, &sig, "changed annotation", true)
+            .unwrap();
+        let mut remote = repo
+            .remote("origin", bare.path().to_str().unwrap())
+            .unwrap();
+        let pre_push = PrePush::prepare(&repo, &remote, true).unwrap();
+        let error = send_with_lease(
+            &repo,
+            &mut remote,
+            "origin",
+            &[":refs/tags/v1".into()],
+            &pre_push,
+            Some(("refs/tags/v1", advertised)),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("远端标签已变化"), "{error}");
+        assert_eq!(
+            bare.find_reference("refs/tags/v1").unwrap().target(),
+            Some(moved)
+        );
+        // Accepting the refreshed raw tag OID proves annotated tags use the raw lease.
+        send_with_lease(
+            &repo,
+            &mut remote,
+            "origin",
+            &[":refs/tags/v1".into()],
+            &pre_push,
+            Some(("refs/tags/v1", moved)),
+        )
+        .unwrap();
+        assert!(bare.find_reference("refs/tags/v1").is_err());
+        drop(remote);
+        drop(object);
+        drop(tree);
+        drop(bare);
+        drop(repo);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn rejection_message_names_each_ref_like_git_does() {
         let message = super::rejection_message(
             "origin",
@@ -1571,12 +2188,12 @@ mod tests {
         );
         assert!(
             message.starts_with(
-                "origin rejected tag v1.0 (already exists), branch main (non-fast-forward)"
+                "origin 拒绝了 标签 v1.0 (already exists), 分支 main (non-fast-forward)"
             ),
             "{message}"
         );
         assert!(!message.contains("refs/"));
-        assert!(!message.contains("The server said"));
+        assert!(!message.contains("服务器返回"));
     }
 
     #[test]
@@ -1602,9 +2219,9 @@ mod tests {
             )],
             &said,
         );
-        assert!(message.starts_with("origin rejected branch main (pre-receive hook declined)."));
+        assert!(message.starts_with("origin 拒绝了 分支 main (pre-receive hook declined)。"));
         assert!(message.ends_with(
-            "The server said:\nerror: GH006: Protected branch update failed for refs/heads/main.\n\
+            "服务器返回：\nerror: GH006: Protected branch update failed for refs/heads/main.\n\
              error: Changes must be made through a pull request."
         ));
     }

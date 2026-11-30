@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, Bell, Check, GitBranch, GitPullRequest, Pencil, RefreshCw, Sparkles, ZoomIn } from 'lucide-react';
 import {
   DropdownMenu,
@@ -49,16 +48,16 @@ export function StatusBar() {
         ? CLI_AGENTS[ai.cliAgent].label
         : ''
       : AI_PROVIDER_PRESETS[ai.provider].label;
-  const aiLabel = aiConfigured ? aiName : 'Set up AI';
+  const aiLabel = aiConfigured ? aiName : '设置 AI';
   const aiHint = !aiConfigured
-    ? 'No AI provider is set up yet. Click to choose one in Settings.'
+    ? '尚未设置 AI 提供商。点击在设置中选择一个。'
     : aiStatus === 'ok'
-      ? `${aiName} answered the last connection test. Click to open the AI settings.`
+      ? `${aiName} 已响应上次连接测试。点击打开 AI 设置。`
       : aiStatus === 'fail'
-        ? `${aiName} did not answer the last connection test. Click to open the AI settings.`
+        ? `${aiName} 未响应上次连接测试。点击打开 AI 设置。`
         : aiStatus === 'stale'
-          ? `The AI settings changed since ${aiName} was last tested. Click to open them and run Test connection again.`
-          : `${aiName} is set up. Its connection has not been tested yet — click to open the AI settings and run Test connection.`;
+          ? `自 ${aiName} 上次测试后 AI 设置已更改。点击打开并重新运行测试连接。`
+          : `${aiName} 已设置，但连接尚未测试——点击打开 AI 设置并运行测试连接。`;
   const [version, setVersion] = useState('');
 
   useEffect(() => {
@@ -67,7 +66,7 @@ export function StatusBar() {
 
   const branches = useRepo((s) => s.branches);
   const changes = status?.files.length ?? 0;
-  const branch = repo?.isDetached ? `detached @ ${repo.headOid?.slice(0, 8) ?? '?'}` : repo?.headBranch;
+  const branch = repo?.isDetached ? `游离于 ${repo.headOid?.slice(0, 8) ?? '?'}` : repo?.headBranch;
   const headUpstream = branches.find((b) => !b.isRemote && b.isHead)?.upstream ?? null;
   const pickedRemoteUrl = pickForgeRemote(remotes, headUpstream)?.url ?? null;
   const prUrl = currentPullRequestUrl(repo, pickedRemoteUrl ?? undefined);
@@ -90,7 +89,7 @@ export function StatusBar() {
       {status && (status.ahead > 0 || status.behind > 0) && (
         <span className="flex items-center gap-1.5">
           {status.ahead > 0 && (
-            <Hint label={`${status.ahead} commit${status.ahead === 1 ? '' : 's'} to push`}>
+            <Hint label={`${status.ahead} 个提交待推送`}>
               <span className="flex items-center gap-0.5 text-success">
                 <ArrowUp className="size-3" />
                 {capCount(status.ahead)}
@@ -98,7 +97,7 @@ export function StatusBar() {
             </Hint>
           )}
           {status.behind > 0 && (
-            <Hint label={`${status.behind} commit${status.behind === 1 ? '' : 's'} to pull`}>
+            <Hint label={`${status.behind} 个提交待拉取`}>
               <span className="flex items-center gap-0.5 text-info">
                 <ArrowDown className="size-3" />
                 {capCount(status.behind)}
@@ -109,33 +108,33 @@ export function StatusBar() {
       )}
       {lastFetchAt !== null && (
         <Hint
-          label={`Last fetched at ${new Date(lastFetchAt).toLocaleTimeString()}. ${
+          label={`上次获取于 ${new Date(lastFetchAt).toLocaleTimeString()}。${
             autoFetchMinutes
-              ? `Fetches run when you switch to this tab, when the window gets focus and every ${autoFetchMinutes} min.`
-              : 'Auto fetch is off in Settings → Git.'
+              ? `切换到本标签页、窗口获得焦点时以及每 ${autoFetchMinutes} 分钟会自动获取。`
+              : '自动拉取已在设置 → Git 中关闭。'
           }`}
         >
           <span className="flex items-center gap-1 text-faint" data-last-fetch>
             <RefreshCw className="size-3" />
-            Fetched {timeAgo(lastFetchAt / 1000)}
+            已获取 · {timeAgo(lastFetchAt / 1000)}
           </span>
         </Hint>
       )}
       {fetchFailures.length > 0 && (
-        <Hint label={`Failed to fetch: ${fetchFailures.join(', ')}`}>
+        <Hint label={`获取失败：${fetchFailures.join(', ')}`}>
           <span className="flex items-center gap-1 text-faint" data-fetch-status>
             <RefreshCw className="size-3" />
-            Fetch incomplete
+            获取未完成
           </span>
         </Hint>
       )}
       <span className={cn('flex items-center gap-1.5', changes > 0 && 'text-primary')}>
         {changes > 0 ? <Pencil className="size-3" /> : <Check className="size-3 text-success" />}
-        {changes > 0 ? `${changes} change${changes === 1 ? '' : 's'}` : 'Clean'}
+        {changes > 0 ? `${changes} 个更改` : '干净'}
       </span>
       {!prUrl && unknownForgeHost && (
         <Hint
-          label={`AngKorGit does not know which forge runs ${unknownForgeHost}. Connect an account for it in Settings and pull requests light up here.`}
+          label={`AngKorGit 无法识别 ${unknownForgeHost}。请在设置中为其连接账户，拉取请求便会显示在这里。`}
         >
           <button
             type="button"
@@ -144,7 +143,7 @@ export function StatusBar() {
             onClick={() => openDialog('settings', { section: 'accounts' })}
           >
             <GitPullRequest className="size-3" />
-            Connect {unknownForgeHost}
+            连接 {unknownForgeHost}
           </button>
         </Hint>
       )}
@@ -152,8 +151,8 @@ export function StatusBar() {
         <Hint
           label={
             createInApp
-              ? `Create a ${prNoun} for ${repo?.headBranch} without leaving AngKorGit`
-              : `Open a pre-filled pull request page for ${repo?.headBranch}`
+              ? `为 ${repo?.headBranch} 创建 ${prNoun}，无需离开 AngKorGit`
+              : `为 ${repo?.headBranch} 打开预填的拉取请求页面`
           }
         >
           <button
@@ -198,7 +197,7 @@ export function StatusBar() {
           <button
             type="button"
             className="flex items-center gap-1 rounded px-1 hover:bg-surface-raised hover:text-foreground"
-            aria-label="UI zoom"
+            aria-label="界面缩放"
           >
             <ZoomIn className="size-3" />
             {Math.round(zoom * 100)}%
@@ -213,11 +212,11 @@ export function StatusBar() {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Hint label={whatsNew.unseen ? `See what's new in v` : "What's new"}>
+      <Hint label={whatsNew.unseen ? `查看新版本内容` : "更新内容"}>
         <button
           type="button"
           className="relative flex items-center rounded px-1 py-0.5 hover:bg-surface-raised hover:text-foreground"
-          aria-label="What's new"
+          aria-label="更新内容"
           data-whats-new
           data-whats-new-unseen={whatsNew.unseen}
           onClick={whatsNew.open}
@@ -226,15 +225,14 @@ export function StatusBar() {
           {whatsNew.unseen && <span aria-hidden className="absolute right-0.5 top-0 size-1.5 rounded-full bg-primary" />}
         </button>
       </Hint>
-      <Hint label="Check for updates">
+      <Hint label="检查更新">
         <button
           type="button"
           className="rounded px-1 hover:bg-surface-raised hover:text-foreground"
           onClick={() => {
-            toast.loading('Checking for updates…', { id: 'updater' });
-            void import('@/features/updater/check')
-              .then(({ checkForUpdates }) => checkForUpdates({ silent: false }))
-              .finally(() => toast.dismiss('updater'));
+            void import('@/features/updater/check').then(({ checkForUpdates }) =>
+              checkForUpdates({ silent: false }),
+            );
           }}
         >
           {version ? `v${version}` : 'AngKorGit'}

@@ -57,15 +57,15 @@ function statusBadge(kind: string | null) {
   switch (kind) {
     case 'new':
     case 'untracked':
-      return <ChangeMark tone="success" title="Added">A</ChangeMark>;
+      return <ChangeMark tone="success" title="新增">A</ChangeMark>;
     case 'modified':
-      return <ChangeMark tone="info" title="Modified">M</ChangeMark>;
+      return <ChangeMark tone="info" title="已修改">M</ChangeMark>;
     case 'deleted':
-      return <ChangeMark tone="danger" title="Deleted">D</ChangeMark>;
+      return <ChangeMark tone="danger" title="已删除">D</ChangeMark>;
     case 'renamed':
-      return <ChangeMark tone="primary" title="Renamed">R</ChangeMark>;
+      return <ChangeMark tone="primary" title="重命名">R</ChangeMark>;
     case 'conflicted':
-      return <ChangeMark tone="danger" title="Conflicted">!</ChangeMark>;
+      return <ChangeMark tone="danger" title="冲突">!</ChangeMark>;
     default:
       return null;
   }
@@ -79,7 +79,7 @@ function hookList(names: string[]): string {
 
 function submoduleDrift(file: FileStatus, staged: boolean): string | null {
   if (staged || !file.submodule) return null;
-  return `Submodule checked out at ${file.submodule.checkedOut.slice(0, 7)}, this repository records ${file.submodule.recorded.slice(0, 7)}`;
+  return `子模块检出于 ${file.submodule.checkedOut.slice(0, 7)}，此仓库记录的是 ${file.submodule.recorded.slice(0, 7)}`;
 }
 
 const FileRow = memo(function FileRow({
@@ -114,7 +114,7 @@ const FileRow = memo(function FileRow({
         data-submodule-drift={drift ? true : undefined}
         title={treeMode ? (drift ? `${file.path}\n${drift}` : file.path) : undefined}
         className={cn(
-          'group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors',
+          'group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-xs transition-colors [&_[data-change-mark]]:size-3.5',
           selected ? 'bg-primary/10' : 'hover:bg-surface-raised',
         )}
         style={indent !== undefined ? { paddingLeft: indent } : undefined}
@@ -122,8 +122,9 @@ const FileRow = memo(function FileRow({
         onContextMenu={onContextMenu ? (e) => onContextMenu(e, file, staged) : undefined}
       >
         <Checkbox
+          className="size-[13px] [&_svg]:size-2.5"
           checked={staged}
-          aria-label={staged ? `Unstage ${file.path}` : `Stage ${file.path}`}
+          aria-label={staged ? `取消暂存 ${file.path}` : `暂存 ${file.path}`}
           onCheckedChange={() => onPrimary(file, staged)}
           onClick={(e) => e.stopPropagation()}
         />
@@ -136,8 +137,8 @@ const FileRow = memo(function FileRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Update submodule ${file.path}`}
-            className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            aria-label={`更新子模块 ${file.path}`}
+            className="size-6 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
             onClick={(e) => {
               e.stopPropagation();
               onUpdateSubmodule(file);
@@ -149,8 +150,8 @@ const FileRow = memo(function FileRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Discard ${file.path}`}
-            className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            aria-label={`丢弃 ${file.path}`}
+            className="size-6 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
             onClick={(e) => {
               e.stopPropagation();
               onDiscard(file);
@@ -190,7 +191,7 @@ const COMMIT_BOX_MIN = 72;
 const COMMIT_BOX_AUTO_MAX = 260;
 const COMMIT_BOX_MAX = 600;
 
-const FILE_ROW_HEIGHT = 32;
+const FILE_ROW_HEIGHT = 28;
 
 function VirtualFileList({
   files,
@@ -458,12 +459,12 @@ export function WorkingCopyPanel() {
         if (!clean) {
           toast.error(
             useRepo.getState().submodules.some((s) => s.path === file)
-              ? `"${file}" is a submodule — open it as its own repository to discard the changes inside it.`
-              : `Could not discard "${file}" — the change is still present.`,
+              ? `“${file}”是子模块——请将其作为独立仓库打开，以丢弃其中的更改。`
+              : `无法丢弃“${file}”——更改仍然存在。`,
           );
         }
       } catch (error) {
-        toastActionError('Discard failed', error);
+        toastActionError('丢弃失败', error);
       }
     },
     [path, refreshStatus],
@@ -475,9 +476,9 @@ export function WorkingCopyPanel() {
       try {
         await ipc.submoduleUpdate(path, file.path);
         await refreshStatus();
-        toast.success(target ? `Checked out ${target} in ${file.path}` : `Updated ${file.path}`);
+        toast.success(target ? `已在 ${file.path} 中检出 ${target}` : `已更新 ${file.path}`);
       } catch (error) {
-        toast.error(`Could not update ${file.path}: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`无法更新 ${file.path}：${(error as { message?: string }).message ?? error}`);
       }
     },
     [path, refreshStatus],
@@ -490,17 +491,17 @@ export function WorkingCopyPanel() {
       await refreshStatus();
       if (remaining.length > 0) {
         const submoduleCount = remaining.filter(isSubmodule).length;
-        const listed = remaining.slice(0, 3).join(', ') + (remaining.length > 3 ? ` +${remaining.length - 3} more` : '');
+        const listed = remaining.slice(0, 3).join(', ') + (remaining.length > 3 ? ` +${remaining.length - 3} 更多` : '');
         toast.error(
           submoduleCount > 0
-            ? `${remaining.length} change${remaining.length === 1 ? '' : 's'} could not be discarded (${listed}). Submodule changes must be discarded inside the submodule repository.`
-            : `${remaining.length} change${remaining.length === 1 ? '' : 's'} could not be discarded: ${listed}`,
+            ? `${remaining.length} 个更改无法丢弃（${listed}）。子模块的更改必须在子模块仓库内丢弃。`
+            : `${remaining.length} 个更改无法丢弃：${listed}`,
         );
       } else if (before > 0) {
-        toast.success(`Discarded ${before} change${before === 1 ? '' : 's'}`);
+        toast.success(`已丢弃 ${before} 个更改`);
       }
     } catch (error) {
-      toastActionError('Discard all failed', error);
+      toastActionError('全部丢弃失败', error);
     }
   };
 
@@ -510,7 +511,7 @@ export function WorkingCopyPanel() {
         await op();
         await refreshStatus();
       } catch (error) {
-        toast.error(`${errorLabel}: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`${errorLabel}：${(error as { message?: string }).message ?? error}`);
       }
     },
     [refreshStatus],
@@ -519,7 +520,7 @@ export function WorkingCopyPanel() {
   const stageMany = (paths: string[], staged: boolean) =>
     run(
       () => (staged ? ipc.unstageFiles(path, paths) : ipc.stageFiles(path, paths)),
-      staged ? 'Unstage failed' : 'Stage failed',
+      staged ? '取消暂存失败' : '暂存失败',
     );
 
   const discardMany = async (paths: string[], staged: boolean) => {
@@ -527,16 +528,16 @@ export function WorkingCopyPanel() {
     try {
       batch = await ipc.discardFiles(path, paths, staged);
     } catch (error) {
-      toastActionError('Discard failed', error);
+      toastActionError('丢弃失败', error);
       await refreshStatus();
       return;
     }
     await refreshStatus();
     const { leftovers, failed } = batch;
     const list = (files: string[]) =>
-      files.slice(0, 3).join(', ') + (files.length > 3 ? ` +${files.length - 3} more` : '');
+      files.slice(0, 3).join(', ') + (files.length > 3 ? ` +${files.length - 3} 更多` : '');
     if (failed.length > 0) {
-      toast.error(`${failed.length} of ${paths.length} files could not be discarded: ${list(failed.map((f) => f.path))}`, {
+      toast.error(`${failed.length} / ${paths.length} 个文件无法丢弃：${list(failed.map((f) => f.path))}`, {
         description: failed[0].message,
       });
     }
@@ -544,22 +545,22 @@ export function WorkingCopyPanel() {
       const listed = list(leftovers);
       toast.error(
         leftovers.some(isSubmodule)
-          ? `${leftovers.length} change${leftovers.length === 1 ? '' : 's'} could not be discarded (${listed}). Submodule changes must be discarded inside the submodule repository.`
-          : `${leftovers.length} change${leftovers.length === 1 ? '' : 's'} could not be discarded: ${listed}`,
+          ? `${leftovers.length} 个更改无法丢弃（${listed}）。子模块的更改必须在子模块仓库内丢弃。`
+          : `${leftovers.length} 个更改无法丢弃：${listed}`,
       );
     }
     if (failed.length === 0 && leftovers.length === 0) {
-      toast.success(`Discarded ${paths.length} change${paths.length === 1 ? '' : 's'}`);
+      toast.success(`已丢弃 ${paths.length} 个更改`);
     }
   };
 
   const requestDiscardMany = (paths: string[], staged: boolean) => {
     void confirmDialog({
-      title: `Discard changes in ${paths.length} files?`,
+      title: `丢弃 ${paths.length} 个文件中的更改？`,
       description: staged
-        ? 'These files go back to the last commit — staged and unstaged changes alike. New files are deleted. This cannot be undone.'
-        : 'All changes in these files will be reverted. Untracked files among them are deleted. This cannot be undone.',
-      confirmLabel: 'Discard',
+        ? '这些文件将回到最后一次提交——已暂存与未暂存的更改都会一并还原。新文件会被删除。此操作无法撤销。'
+        : '这些文件中的所有更改将被还原，其中的未跟踪文件会被删除。此操作无法撤销。',
+      confirmLabel: '丢弃',
       destructive: true,
     }).then((ok) => {
       if (ok) void discardMany(paths, staged);
@@ -572,24 +573,24 @@ export function WorkingCopyPanel() {
     try {
       batch = await ipc.discardStagedAll(path);
     } catch (error) {
-      toastActionError('Discard failed', error);
+      toastActionError('丢弃失败', error);
       await refreshStatus();
       return;
     }
     await refreshStatus();
     const { leftovers: remaining, failed } = batch;
     const list = (files: string[]) =>
-      files.slice(0, 3).join(', ') + (files.length > 3 ? ` +${files.length - 3} more` : '');
+      files.slice(0, 3).join(', ') + (files.length > 3 ? ` +${files.length - 3} 更多` : '');
     if (failed.length > 0) {
-      toast.error(`${failed.length} of ${before} staged files could not be discarded: ${list(failed.map((f) => f.path))}`, {
+      toast.error(`${failed.length} / ${before} 个已暂存文件无法丢弃：${list(failed.map((f) => f.path))}`, {
         description: failed[0].message,
       });
     }
     if (remaining.length > 0) {
-      toast.error(`${remaining.length} staged change${remaining.length === 1 ? '' : 's'} could not be discarded: ${list(remaining)}`);
+      toast.error(`${remaining.length} 个已暂存更改无法丢弃：${list(remaining)}`);
     }
     if (failed.length === 0 && remaining.length === 0 && before > 0) {
-      toast.success(`Discarded ${before} staged change${before === 1 ? '' : 's'}`);
+      toast.success(`已丢弃 ${before} 个已暂存更改`);
     }
   };
 
@@ -597,7 +598,7 @@ export function WorkingCopyPanel() {
     (file: FileStatus, staged: boolean) => {
       void run(
         () => (staged ? ipc.unstageFile(path, file.path) : ipc.stageFile(path, file.path)),
-        staged ? 'Unstage failed' : 'Stage failed',
+        staged ? '取消暂存失败' : '暂存失败',
       );
     },
     [run, path],
@@ -611,16 +612,16 @@ export function WorkingCopyPanel() {
   const requestDiscard = useCallback(
     (file: FileStatus, staged = false) => {
       void confirmDialog({
-        title: 'Discard changes?',
+        title: '丢弃更改？',
         description: staged
           ? file.staged === 'new'
-            ? 'This file is new — discarding removes it from the index and deletes the file. This cannot be undone.'
-            : 'The file goes back to the last commit — its staged and unstaged changes are both reverted. This cannot be undone.'
+            ? '该文件是新增文件——丢弃会将其从索引中移除并删除文件。此操作无法撤销。'
+            : '该文件将回到最后一次提交——其已暂存与未暂存的更改都会被还原。此操作无法撤销。'
           : file.unstaged === 'untracked'
-            ? 'This file is new — discarding reverts it and deletes the file. This cannot be undone.'
-            : 'All changes in this file will be reverted. This cannot be undone.',
+            ? '该文件是新增文件——丢弃将还原并删除它，此操作无法撤销。'
+            : '该文件的所有更改将被还原，此操作无法撤销。',
         path: file.path,
-        confirmLabel: 'Discard',
+        confirmLabel: '丢弃',
         destructive: true,
       }).then((ok) => {
         if (ok) void discardOne(file.path, staged);
@@ -638,11 +639,11 @@ export function WorkingCopyPanel() {
       return;
     }
     if (!aiConfigured()) {
-      toast.info('Configure an AI provider in Settings first');
+      toast.info('请先在设置中配置 AI 提供方');
       return;
     }
     if (allStaged.length === 0) {
-      toast.info('Stage some changes first');
+      toast.info('请先暂存一些更改');
       return;
     }
     const run = ++aiRunRef.current;
@@ -659,7 +660,7 @@ export function WorkingCopyPanel() {
       setMessage(generated);
     } catch (error) {
       if (stillRunning()) {
-        toast.error(`AI request failed: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+        toast.error(`AI 请求失败：${(error as { message?: string } | null)?.message ?? String(error)}`);
       }
     } finally {
       if (stillRunning()) setAiBusy(false);
@@ -668,11 +669,11 @@ export function WorkingCopyPanel() {
 
   const reviewStaged = async () => {
     if (!aiConfigured()) {
-      toast.info('Configure an AI provider in Settings first');
+      toast.info('请先在设置中配置 AI 提供方');
       return;
     }
     if (allStaged.length === 0) {
-      toast.info('Stage some changes first');
+      toast.info('请先暂存一些更改');
       return;
     }
     const target = path;
@@ -683,12 +684,12 @@ export function WorkingCopyPanel() {
       const patch = await ipc.stagedPatch(target);
       if (!stillRunning()) return;
       if (!patch.trim()) {
-        toast.info('The staged changes have no reviewable text diff');
+        toast.info('暂存的更改没有可审查的文本差异');
         return;
       }
       const projectInstructions = await ipc.readFile(target, PROJECT_REVIEW_FILE).catch((error) => {
         if (stillRunning() && (error as { code?: string } | null)?.code !== 'not_found') {
-          toast.warning(`Could not read ${PROJECT_REVIEW_FILE} — reviewing without project conventions`);
+          toast.warning(`无法读取 ${PROJECT_REVIEW_FILE}——将不按项目约定进行审查`);
         }
         return '';
       });
@@ -698,13 +699,13 @@ export function WorkingCopyPanel() {
       });
       if (!stillRunning()) return;
       if (!text) {
-        toast.error('The AI provider returned an empty review — try again or check the model in Settings');
+        toast.error('AI 提供方返回了空审查——请重试或检查设置中的模型');
         return;
       }
       const state = useRepo.getState();
       if (state.repo?.path !== target) return;
       if (buildStagedReviewSignature(state.status?.files ?? []) !== signature) {
-        toast.info('The staged changes changed during the review — run it again');
+        toast.info('审查期间暂存内容发生了变化——请重新运行');
         return;
       }
       useAiWork
@@ -712,7 +713,7 @@ export function WorkingCopyPanel() {
         .setReview(target, { stagedSignature: signature, patchHash: hashText(patch), text });
     } catch (error) {
       if (stillRunning()) {
-        toast.error(`AI request failed: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+        toast.error(`AI 请求失败：${(error as { message?: string } | null)?.message ?? String(error)}`);
       }
     } finally {
       useAiWork.getState().endReview(target, run);
@@ -728,7 +729,7 @@ export function WorkingCopyPanel() {
   const commit = async (noVerify = skipHooks) => {
     if (!summary.trim() && !amend) return;
     if (allStaged.length === 0 && !amend && repo?.state !== 'merge') {
-      toast.info('Stage some changes first');
+      toast.info('请先暂存一些更改');
       return;
     }
     await runCommit({ repoPath: path, message, amend }, noVerify, commitHooks.length > 0);
@@ -818,8 +819,11 @@ export function WorkingCopyPanel() {
   const inspectorFocusSeq = useUi((s) => s.inspectorFocusSeq);
   useEffect(() => {
     if (inspectorFocusSeq === focusRequests.inspectorConsumed) return;
+    if (focusRequests.inspectorTarget !== null) return;
+    const el = listScrollRef.current;
+    if (!el) return;
     focusRequests.inspectorConsumed = inspectorFocusSeq;
-    listScrollRef.current?.focus();
+    el.focus();
     if (!useUi.getState().selectedFile && visibleOrder[0]) showDiff(visibleOrder[0].file, visibleOrder[0].staged);
   }, [inspectorFocusSeq, visibleOrder, showDiff]);
 
@@ -921,7 +925,7 @@ export function WorkingCopyPanel() {
         data-unchanged-file
         title={file}
         className={cn(
-          'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors',
+          'flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-xs transition-colors',
           active ? 'bg-primary/10 text-foreground' : 'text-muted hover:bg-surface-raised',
         )}
         style={treeIndent(depth) !== undefined ? { paddingLeft: treeIndent(depth) } : undefined}
@@ -931,7 +935,7 @@ export function WorkingCopyPanel() {
           openCenterDiff({ path: file, staged: false, unchanged: true });
         }}
       >
-        {changedFiles.length > 0 && <span className="size-4 shrink-0" />}
+        {changedFiles.length > 0 && <span className="size-[13px] shrink-0" />}
         <span className="flex w-4 shrink-0 justify-center">
           <FileIcon className="size-3.5 text-faint" />
         </span>
@@ -950,6 +954,7 @@ export function WorkingCopyPanel() {
   const stageableFiles = (files: FileStatus[]) => files.filter((file) => file.unstaged && file.unstaged !== 'conflicted');
   const folderCheckbox = (folder: TreeFolder<unknown>, label: string, state: boolean | 'indeterminate', onToggle: () => void) => (
     <Checkbox
+      className="size-[13px] [&_svg]:size-2.5"
       checked={state}
       aria-label={`${label} ${folder.path}`}
       data-folder-checkbox={folder.path}
@@ -960,10 +965,10 @@ export function WorkingCopyPanel() {
   const unstagedFolderControl = (folder: TreeFolder<FileStatus>) => {
     const paths = stageableFiles(folderFiles(folder)).map((file) => file.path);
     if (paths.length === 0) return null;
-    return folderCheckbox(folder, 'Stage every change in', false, () => stageMany(paths, false));
+    return folderCheckbox(folder, '暂存以下路径中的所有更改', false, () => stageMany(paths, false));
   };
   const stagedFolderControl = (folder: TreeFolder<FileStatus>) =>
-    folderCheckbox(folder, 'Unstage every change in', true, () =>
+    folderCheckbox(folder, '取消暂存以下路径中的所有更改', true, () =>
       stageMany(folderFiles(folder).map((file) => file.path), true),
     );
   const entryFolderControl = (folder: TreeFolder<AllFilesEntry<FileStatus>>) => {
@@ -972,12 +977,12 @@ export function WorkingCopyPanel() {
     const unstaged = stageableFiles(changes).map((file) => file.path);
     const staged = changes.filter((file) => file.staged).map((file) => file.path);
     if (unstaged.length > 0) {
-      return folderCheckbox(folder, 'Stage every change in', staged.length > 0 ? 'indeterminate' : false, () =>
+      return folderCheckbox(folder, '暂存以下路径中的所有更改', staged.length > 0 ? 'indeterminate' : false, () =>
         stageMany(unstaged, false),
       );
     }
     if (staged.length === 0) return null;
-    return folderCheckbox(folder, 'Unstage every change in', true, () => stageMany(staged, true));
+    return folderCheckbox(folder, '取消暂存以下路径中的所有更改', true, () => stageMany(staged, true));
   };
 
   const countLabel = (shown: number, total: number) =>
@@ -998,14 +1003,14 @@ export function WorkingCopyPanel() {
             onChange={setFileQuery}
             onClose={() => useUi.getState().setFileFilterOpen(false)}
             focusSeq={fileFilterFocusSeq}
-            placeholder="Filter changed files…"
+            placeholder="过滤更改的文件…"
           />
         </div>
       )}
       <div
         ref={listScrollRef}
         tabIndex={0}
-        aria-label="Changed files"
+        aria-label="已更改文件"
         onKeyDown={onListKeyDown}
         className="relative min-h-0 flex-1 overflow-y-auto p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
       >
@@ -1019,13 +1024,13 @@ export function WorkingCopyPanel() {
           <EmptyCard
             tone="success"
             icon={<Check />}
-            title="Working tree clean"
-            description="Nothing to commit. Edits you make show up here."
+            title="工作区干净"
+            description="没有可提交的内容，你的修改会显示在这里。"
             className="mt-1"
             action={
               !amend && repo?.state !== 'merge' ? (
                 <Button variant="ghost" size="sm" className="-mb-1 self-start text-muted" onClick={() => setAmend(true)}>
-                  <Undo2 className="size-3" /> Amend last commit…
+                  <Undo2 className="size-3" /> 修订上一次提交…
                 </Button>
               ) : undefined
             }
@@ -1037,14 +1042,16 @@ export function WorkingCopyPanel() {
             <div className="mb-1 flex items-center justify-between px-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-danger">
                 <AlertTriangle className="size-3.5" />
-                Conflicts <span className="font-normal text-faint">{conflicts.length}</span>
+                冲突 <span className="font-normal text-faint">{conflicts.length}</span>
               </span>
               <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => openConflict(conflicts[0])}>
-                Resolve
+                解决冲突
               </Button>
             </div>
             <p className="mb-1 px-2 text-[11px] text-faint">
-              Resolve each file, then commit to finish the {repo?.state === 'merge' ? 'merge' : repo?.state === 'rebase' ? 'rebase' : 'operation'}.
+              {repo?.state === 'rebase'
+                ? '逐个解决文件冲突，然后在工具栏中继续变基。'
+                : `逐个解决文件冲突，然后提交以完成${repo?.state === 'merge' ? '合并' : '当前操作'}。`}
             </p>
             <div className="mb-3 flex flex-col">
               {conflicts.map((file) => (
@@ -1054,12 +1061,12 @@ export function WorkingCopyPanel() {
                   className="group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-danger/10"
                   onClick={() => openConflict(file)}
                 >
-                  <ChangeMark tone="danger" title="Conflicted">!</ChangeMark>
+                  <ChangeMark tone="danger" title="冲突">!</ChangeMark>
                   <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
                     <span className="max-w-full shrink-0 truncate font-medium text-foreground">{basename(file)}</span>
                     <DirName path={file} className="text-[11px]" />
                   </span>
-                  <span className="shrink-0 text-[11px] text-danger opacity-0 transition-opacity group-hover:opacity-100">Resolve</span>
+                  <span className="shrink-0 text-[11px] text-danger opacity-0 transition-opacity group-hover:opacity-100">解决</span>
                 </button>
               ))}
             </div>
@@ -1069,7 +1076,7 @@ export function WorkingCopyPanel() {
           <>
             <div className="mb-1 flex items-center justify-between px-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-                All files{' '}
+                全部文件{' '}
                 {indexPaths && (
                   <span className="text-faint">
                     {filtering ? (
@@ -1089,7 +1096,7 @@ export function WorkingCopyPanel() {
               <FileTreeFoldButton state={allFoldState} onFold={(mode) => setAllFold((f) => nextFold(f, mode))} />
             </div>
             {indexError ? (
-              <p className="px-2 pb-2 text-xs text-danger [overflow-wrap:anywhere]">Could not list the files: {indexError}</p>
+              <p className="px-2 pb-2 text-xs text-danger [overflow-wrap:anywhere]">无法列出文件：{indexError}</p>
             ) : indexPaths === null ? (
               <div className="space-y-1 px-1">
                 {[0, 1, 2].map((i) => (
@@ -1098,7 +1105,7 @@ export function WorkingCopyPanel() {
               </div>
             ) : shownEntries.length === 0 ? (
               <p className="px-2 pb-2 text-xs text-faint">
-                {filtering ? 'No files match the filter.' : 'No tracked files yet.'}
+                {filtering ? '没有文件符合过滤条件。' : '暂无已跟踪文件。'}
               </p>
             ) : (
               <FileTree
@@ -1116,7 +1123,7 @@ export function WorkingCopyPanel() {
           <>
         <div className="mb-1 flex items-center justify-between px-2">
           <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Changes {countLabel(unstagedFiles.length, allUnstaged.length)}
+            更改 {countLabel(unstagedFiles.length, allUnstaged.length)}
           </span>
           {allUnstaged.length > 0 && (
             <span className="flex items-center">
@@ -1126,21 +1133,21 @@ export function WorkingCopyPanel() {
                   onFold={(mode) => setUnstagedFold((f) => nextFold(f, mode))}
                 />
               )}
-              <Button variant="ghost" size="sm" onClick={() => void run(() => ipc.stageAll(path), 'Stage all failed')}>
-                <Plus className="size-3" /> Stage all
+              <Button variant="ghost" size="sm" onClick={() => void run(() => ipc.stageAll(path), '全量暂存失败')}>
+                <Plus className="size-3" /> 全部暂存
               </Button>
-              <Hint label="Discard all changes">
+              <Hint label="全部丢弃未暂存的更改">
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Discard all changes"
+                  aria-label="全部丢弃未暂存的更改"
                   className="text-muted hover:text-danger"
                   onClick={() => {
                     void confirmDialog({
-                      title: `Discard all ${allUnstaged.length} change${allUnstaged.length === 1 ? '' : 's'}?`,
+                      title: `全部丢弃 ${allUnstaged.length} 个更改？`,
                       description:
-                        'Every unstaged change will be reverted and untracked files will be deleted. This cannot be undone — not even with ⌘Z.',
-                      confirmLabel: 'Discard all',
+                        '所有未暂存的更改将被还原，未跟踪的文件将被删除。此操作无法撤销——即使按 ⌘Z 也不行。',
+                      confirmLabel: '全部丢弃',
                       destructive: true,
                     }).then((ok) => {
                       if (ok) void discardEverything();
@@ -1155,7 +1162,7 @@ export function WorkingCopyPanel() {
         </div>
         {unstagedFiles.length === 0 && (
           <p className="px-2 pb-2 text-xs text-faint">
-            {filtering && allUnstaged.length > 0 ? 'No changes match the filter.' : 'Working tree clean.'}
+            {filtering && allUnstaged.length > 0 ? '没有匹配过滤条件的更改。' : '工作区干净。'}
           </p>
         )}
         {fileTree ? (
@@ -1180,7 +1187,7 @@ export function WorkingCopyPanel() {
           className="mb-1 mt-3 flex items-center justify-between border-t border-border-subtle px-2 pt-3"
         >
           <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-            Staged {countLabel(stagedFiles.length, allStaged.length)}
+            已暂存 {countLabel(stagedFiles.length, allStaged.length)}
           </span>
           {allStaged.length > 0 && (
             <span className="flex items-center">
@@ -1190,21 +1197,21 @@ export function WorkingCopyPanel() {
                   onFold={(mode) => setStagedFold((f) => nextFold(f, mode))}
                 />
               )}
-              <Button variant="ghost" size="sm" onClick={() => void run(() => ipc.unstageAll(path), 'Unstage all failed')}>
-                <Minus className="size-3" /> Unstage all
+              <Button variant="ghost" size="sm" onClick={() => void run(() => ipc.unstageAll(path), '全量取消暂存失败')}>
+                <Minus className="size-3" /> 全部取消暂存
               </Button>
-              <Hint label="Discard all staged changes">
+              <Hint label="全部丢弃已暂存的更改">
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Discard all staged changes"
+                  aria-label="全部丢弃已暂存的更改"
                   className="text-muted hover:text-danger"
                   onClick={() => {
                     void confirmDialog({
-                      title: `Discard all ${allStaged.length} staged change${allStaged.length === 1 ? '' : 's'}?`,
+                      title: `全部丢弃 ${allStaged.length} 个已暂存更改？`,
                       description:
-                        'Every staged file goes back to the last commit, unstaged edits to those files included, and new files are deleted. This cannot be undone — not even with ⌘Z.',
-                      confirmLabel: 'Discard all',
+                        '每个已暂存的文件都会回到最后一次提交，这些文件的未暂存编辑也一并还原，新文件会被删除。此操作无法撤销——即使按 ⌘Z 也不行。',
+                      confirmLabel: '全部丢弃',
                       destructive: true,
                     }).then((ok) => {
                       if (ok) void discardAllStaged();
@@ -1219,12 +1226,12 @@ export function WorkingCopyPanel() {
         </div>
         {stagedFiles.length === 0 &&
           (filtering && allStaged.length > 0 ? (
-            <p className="px-2 pb-2 text-xs text-faint">No staged files match the filter.</p>
+            <p className="px-2 pb-2 text-xs text-faint">没有暂存文件符合过滤条件。</p>
           ) : (
             <EmptyCard
               icon={<SquareCheck />}
-              title="Nothing staged"
-              description="Tick a file above, or Stage all, to put it in the next commit."
+              title="尚未暂存内容"
+              description="勾选上方文件，或全部暂存，以放入下一次提交。"
             />
           ))}
         {fileTree ? (
@@ -1260,19 +1267,19 @@ export function WorkingCopyPanel() {
           <DropdownMenuContent align="start" side="bottom">
             {menuMulti ? (
               <>
-                <DropdownMenuLabel>{menuMulti.paths.length} files selected</DropdownMenuLabel>
+                <DropdownMenuLabel>已选中 {menuMulti.paths.length} 个文件</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => void stageMany(menuMulti.paths, menuMulti.staged)}>
                   {menuMulti.staged ? <Minus /> : <Plus />}
-                  {menuMulti.staged ? `Unstage ${menuMulti.paths.length} files` : `Stage ${menuMulti.paths.length} files`}
+                  {menuMulti.staged ? `取消暂存 ${menuMulti.paths.length} 个文件` : `暂存 ${menuMulti.paths.length} 个文件`}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => useUi.getState().openDialog('createStash', { paths: menuMulti.paths })}
                 >
-                  <Archive /> Stash {menuMulti.paths.length} files…
+                  <Archive /> 暂存 {menuMulti.paths.length} 个文件…
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem destructive onClick={() => requestDiscardMany(menuMulti.paths, menuMulti.staged)}>
-                  <Trash2 /> Discard changes in {menuMulti.paths.length} files…
+                  <Trash2 /> 丢弃 {menuMulti.paths.length} 个文件的更改…
                 </DropdownMenuItem>
               </>
             ) : (
@@ -1281,21 +1288,21 @@ export function WorkingCopyPanel() {
             {fileMenu.staged ? (
               <>
                 <DropdownMenuItem
-                  onClick={() => void run(() => ipc.unstageFile(path, fileMenu.file.path), 'Unstage failed')}
+                  onClick={() => void run(() => ipc.unstageFile(path, fileMenu.file.path), '取消暂存失败')}
                 >
-                  <Minus /> Unstage file
+                  <Minus /> 取消暂存文件
                 </DropdownMenuItem>
               </>
             ) : (
               <>
                 <DropdownMenuItem
-                  onClick={() => void run(() => ipc.stageFile(path, fileMenu.file.path), 'Stage failed')}
+                  onClick={() => void run(() => ipc.stageFile(path, fileMenu.file.path), '暂存失败')}
                 >
-                  <Plus /> Stage file
+                  <Plus /> 暂存文件
                 </DropdownMenuItem>
                 {fileMenu.file.submodule && (
                   <DropdownMenuItem onClick={() => void updateSubmodule(fileMenu.file)}>
-                    <ListRestart /> Update submodule to {fileMenu.file.submodule.recorded.slice(0, 7)}
+                    <ListRestart /> 更新子模块至 {fileMenu.file.submodule.recorded.slice(0, 7)}
                   </DropdownMenuItem>
                 )}
               </>
@@ -1303,25 +1310,25 @@ export function WorkingCopyPanel() {
             <DropdownMenuItem
               onClick={() => useUi.getState().openDialog('createStash', { paths: [fileMenu.file.path] })}
             >
-              <Archive /> Stash this file…
+              <Archive /> 暂存此文件…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openEditor(fileMenu.file.path)}>
-              <Pencil /> Edit file
+              <Pencil /> 编辑文件
             </DropdownMenuItem>
             {editor && (
               <DropdownMenuItem onClick={() => void openInEditor(editor.id, `${path}/${fileMenu.file.path}`)}>
-                <Code /> Open in {editor.label}
+                <Code /> 在 {editor.label} 中打开
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => useUi.getState().openFileHistory(fileMenu.file.path)}>
-              <History /> File history
+              <History /> 文件历史
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!hasCommittedHistory(fileMenu.file)}
               onClick={() => useUi.getState().openBlame(fileMenu.file.path)}
             >
-              <UserRoundSearch /> {hasCommittedHistory(fileMenu.file) ? 'Blame' : 'Blame (no commits yet)'}
+              <UserRoundSearch /> {hasCommittedHistory(fileMenu.file) ? '溯源' : '溯源（尚无提交）'}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() =>
@@ -1329,12 +1336,12 @@ export function WorkingCopyPanel() {
                   .openPath(`${path}/${fileMenu.file.path}`)
                   .catch((error) =>
                     toast.error(
-                      `Could not open the file: ${(error as { message?: string }).message ?? error}`,
+                      `无法打开文件：${(error as { message?: string }).message ?? error}`,
                     ),
                   )
               }
             >
-              <ExternalLink /> Open in external app
+              <ExternalLink /> 在外部应用中打开
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() =>
@@ -1342,33 +1349,33 @@ export function WorkingCopyPanel() {
                   .revealPath(`${path}/${fileMenu.file.path}`)
                   .catch((error) =>
                     toast.error(
-                      `Could not reveal the file: ${(error as { message?: string }).message ?? error}`,
+                      `无法在 Finder 中显示文件：${(error as { message?: string }).message ?? error}`,
                     ),
                   )
               }
             >
-              <FolderOpen /> {isMac ? 'Show in Finder' : 'Show in file manager'}
+              <FolderOpen /> {isMac ? '在 Finder 中显示' : '在文件管理器中显示'}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(fileMenu.file.path);
-                toast.success('Path copied');
+                toast.success('路径已复制');
               }}
             >
-              <Copy /> Copy path
+              <Copy /> 复制路径
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(`${path}/${fileMenu.file.path}`);
-                toast.success('Absolute path copied');
+                toast.success('已复制绝对路径');
               }}
             >
-              <Copy /> Copy absolute path
+              <Copy /> 复制绝对路径
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {!submoduleDrift(fileMenu.file, fileMenu.staged) && (
               <DropdownMenuItem destructive onClick={() => requestDiscard(fileMenu.file, fileMenu.staged)}>
-                <Trash2 /> Discard changes…
+                <Trash2 /> 丢弃更改…
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -1376,20 +1383,20 @@ export function WorkingCopyPanel() {
               onClick={() => {
                 const file = fileMenu.file;
                 void confirmDialog({
-                  title: 'Delete file?',
+                  title: '删除文件？',
                   description:
                     file.unstaged === 'untracked'
-                      ? 'The file is untracked — deleting it cannot be undone.'
-                      : 'The file will be removed from your working tree. It can be restored with Discard (the deletion shows as a change).',
+                      ? '该文件未被跟踪——删除后无法撤销。'
+                      : '该文件将从工作区移除，可通过“丢弃”恢复（删除会显示为一次更改）。',
                   path: file.path,
-                  confirmLabel: 'Delete',
+                  confirmLabel: '删除',
                   destructive: true,
                 }).then((ok) => {
-                  if (ok) void run(() => ipc.deleteFile(path, file.path), 'Delete failed');
+                  if (ok) void run(() => ipc.deleteFile(path, file.path), '删除失败');
                 });
               }}
             >
-              <Trash2 /> Delete file…
+              <Trash2 /> 删除文件…
             </DropdownMenuItem>
             </>
             )}
@@ -1402,8 +1409,8 @@ export function WorkingCopyPanel() {
           <div
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Resize commit box"
-            title="Drag to resize · double-click to reset"
+            aria-label="调整提交框大小"
+            title="拖动调整大小 · 双击重置"
             onMouseDown={startResize}
             onDoubleClick={() => useUi.getState().setCommitBoxHeight(null)}
             className={cn(
@@ -1418,7 +1425,7 @@ export function WorkingCopyPanel() {
             />
           </div>
           <AiResultPanel
-            title="AI review"
+            title="AI 审查"
             icon={<SearchCheck className="size-3.5" />}
             busy={reviewBusy}
             waitMessages={REVIEW_WAIT_MESSAGES}
@@ -1445,8 +1452,8 @@ export function WorkingCopyPanel() {
                     messageRef.current?.focus();
                   }
                 }}
-                placeholder={amend ? 'New summary (leave empty to keep current)' : 'Summary'}
-                aria-label="Commit summary"
+                placeholder={amend ? '新摘要（留空保持当前）' : '摘要'}
+                aria-label="提交摘要"
                 autoCapitalize="off"
                 spellCheck
                 className={cn(
@@ -1461,16 +1468,16 @@ export function WorkingCopyPanel() {
                     'pointer-events-none absolute right-9 font-mono text-[10px] tabular-nums',
                     summary.length > 72 ? 'text-danger' : 'text-faint',
                   )}
-                  title="Summary length (50 recommended, 72 max)"
+                  title="摘要长度（建议 50，最多 72）"
                 >
                   {summary.length}/72
                 </span>
               )}
-              <Hint label={aiBusy ? 'Stop generating' : 'Generate message with AI'}>
+              <Hint label={aiBusy ? '停止生成' : '用 AI 生成消息'}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={aiBusy ? 'Stop generating the commit message' : 'Generate commit message with AI'}
+                  aria-label={aiBusy ? '停止生成提交消息' : '用 AI 生成提交消息'}
                   className="absolute right-1.5"
                   disabled={reviewBusy}
                   onClick={() => void generateMessage()}
@@ -1494,8 +1501,8 @@ export function WorkingCopyPanel() {
                   summaryRef.current?.focus();
                 }
               }}
-              placeholder="What changed and why"
-              aria-label="Commit description"
+              placeholder="说明改了什么、为什么"
+              aria-label="提交说明"
               autoCapitalize="off"
               spellCheck
               className={cn(
@@ -1508,19 +1515,19 @@ export function WorkingCopyPanel() {
             <div className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted">
                 <Checkbox checked={amend} onCheckedChange={(v) => setAmend(v === true)} />
-                <Undo2 className="size-3" /> Amend
+                <Undo2 className="size-3" /> 修订
               </label>
               {commitHooks.length > 0 && (
                 <Hint
-                  label={`${amend ? 'Amend' : 'Commit'} without running the ${hookList(commitHooks)} hook${commitHooks.length === 1 ? '' : 's'}${commitHooks.includes('post-rewrite') ? '' : ', like --no-verify'}`}
+                  label={`${amend ? '修订' : '提交'}时不运行 ${hookList(commitHooks)} 钩子${commitHooks.includes('post-rewrite') ? '' : '，相当于 --no-verify'}`}
                 >
                   <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted" data-skip-hooks>
                     <Checkbox
                       checked={skipHooks}
                       onCheckedChange={(v) => setSkipHooks(v === true)}
-                      aria-label="Skip hooks"
+                      aria-label="跳过钩子"
                     />
-                    <ShieldOff className="size-3" /> Skip hooks
+                    <ShieldOff className="size-3" /> 跳过钩子
                   </label>
                 </Hint>
               )}
@@ -1528,8 +1535,8 @@ export function WorkingCopyPanel() {
             <Hint
               label={
                 allStaged.length === 0
-                  ? 'Stage some changes to review them with AI'
-                  : 'Review staged changes with AI before committing'
+                  ? '暂存一些更改后即可用 AI 审查'
+                  : '提交前用 AI 审查暂存更改'
               }
             >
               <span className="inline-flex">
@@ -1544,19 +1551,19 @@ export function WorkingCopyPanel() {
                 ) : (
                   <SearchCheck className="size-3 text-primary" />
                 )}
-                Review
+                审查
               </Button>
               </span>
             </Hint>
             {repo?.state === 'merge' && (
-              <Hint label="Reset the working copy to the state before the merge started">
+              <Hint label="将工作副本重置为合并开始前的状态">
                 <Button
                   variant="outline"
                   size="sm"
                   className="text-danger hover:text-danger"
                   onClick={() => void abortMergeFlow(path)}
                 >
-                  Abort merge
+                  中止合并
                 </Button>
               </Hint>
             )}
@@ -1564,8 +1571,8 @@ export function WorkingCopyPanel() {
               label={
                 <span className="flex items-center gap-1">
                   {allStaged.length === 0 && !amend && repo?.state !== 'merge'
-                    ? 'Stage a file to commit'
-                    : 'Commit'}{' '}
+                    ? '暂存文件后即可提交'
+                    : '提交'}{' '}
                   <Kbd>{modKey()}</Kbd>
                   <Kbd>⏎</Kbd>
                 </span>
@@ -1583,10 +1590,8 @@ export function WorkingCopyPanel() {
               >
                 {committing && <Spinner className="text-primary-foreground" />}
                 {runningHooks
-                  ? 'Running hooks…'
-                  : amend
-                    ? 'Amend commit'
-                    : `Commit${allStaged.length > 0 ? ` ${allStaged.length} file${allStaged.length === 1 ? '' : 's'}` : ''}`}
+                  ? '正在运行钩子…'
+                  : amend ? '修订提交' : `提交${allStaged.length > 0 ? ` ${allStaged.length} 个文件` : ''}`}
               </Button>
               </span>
             </Hint>

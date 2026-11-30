@@ -38,7 +38,6 @@ import {
   chordLabels,
   parseChordId,
   filterSettingsCards,
-  SETTINGS_SECTION_LABELS,
   type SettingsSectionId,
   type SettingsCardId,
 } from '@angkorgit/core';
@@ -90,11 +89,11 @@ const SECTIONS: Array<{
   description: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'appearance', label: SETTINGS_SECTION_LABELS.appearance, description: 'Theme, accent color, zoom and motion', icon: Palette },
-  { id: 'git', label: SETTINGS_SECTION_LABELS.git, description: 'Auto fetch, pull requests, command line, identity and profiles', icon: User },
-  { id: 'accounts', label: SETTINGS_SECTION_LABELS.accounts, description: 'https:// remotes use accounts · git@ remotes use SSH keys', icon: Github },
-  { id: 'ai', label: SETTINGS_SECTION_LABELS.ai, description: 'Provider, connection and message style', icon: Sparkles },
-  { id: 'shortcuts', label: SETTINGS_SECTION_LABELS.shortcuts, description: 'Keyboard reference', icon: Keyboard },
+  { id: 'appearance', label: '外观', description: '主题、强调色、缩放与动效', icon: Palette },
+  { id: 'git', label: 'Git', description: '自动拉取、拉取请求、命令行、身份与配置', icon: User },
+  { id: 'accounts', label: '身份验证', description: 'https:// 远端使用账户 · git@ 远端使用 SSH 密钥', icon: Github },
+  { id: 'ai', label: 'AI 助手', description: '提供方、连接与消息风格', icon: Sparkles },
+  { id: 'shortcuts', label: '快捷键', description: '键盘参考', icon: Keyboard },
 ];
 
 function SshCard() {
@@ -122,9 +121,9 @@ function SshCard() {
       const created = await ipc.sshKeyGenerate('~/.ssh/angkorgit_ed25519', 'AngKorGit');
       settings.setSshKeyPath(created.path);
       setPublicKey(created.publicKey);
-      toast.success(`Created ${created.path} — add the public key to your host`, {
+      toast.success(`已创建 ${created.path}——请将公钥添加到托管平台`, {
         description:
-          'Other tools keep using ~/.ssh/id_* unless you add this path to ~/.ssh/config.',
+          '除非将此路径添加到 ~/.ssh/config，否则其他工具仍会使用 ~/.ssh/id_*。',
       });
     } catch (error) {
       toast.error(`${(error as { message?: string }).message ?? error}`);
@@ -137,16 +136,16 @@ function SshCard() {
     <SettingCard
       settingId="ssh"
       title="SSH"
-      description="Used for git@… remotes; https:// remotes use the accounts above instead."
+      description="用于 git@… 远端；https:// 远端改用上面的账户。"
     >
       <div className="flex flex-col gap-3">
         <SettingRow
-          title="Use the SSH agent"
-          description="Tried before any key file, and the only way a passphrase-protected key can work."
+          title="使用 SSH 代理"
+          description="在任何密钥文件之前尝试，也是带口令密钥唯一可用的方式。"
           control={<Switch checked={settings.sshUseAgent} onCheckedChange={settings.setSshUseAgent} />}
         />
 
-        <Field label="Private key">
+        <Field label="私钥">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <KeyRound className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
@@ -157,13 +156,13 @@ function SshCard() {
                 placeholder="~/.ssh/id_ed25519"
               />
             </div>
-            <Hint label="Browse for a key">
+            <Hint label="浏览密钥">
               <Button
                 variant="secondary"
                 size="icon"
-                aria-label="Browse for a private key"
+                aria-label="浏览私钥"
                 onClick={async () => {
-                  const picked = await pickFile('Choose an SSH private key');
+                  const picked = await pickFile('选择 SSH 私钥');
                   if (picked) settings.setSshKeyPath(picked);
                 }}
               >
@@ -192,10 +191,10 @@ function SshCard() {
               className="self-start"
               onClick={() => {
                 void navigator.clipboard.writeText(publicKey);
-                toast.success('Public key copied — paste it into your host');
+                toast.success('公钥已复制——请粘贴到你的托管平台');
               }}
             >
-              <Copy /> Copy public key
+              <Copy /> 复制公钥
             </Button>
           </div>
         )}
@@ -210,8 +209,8 @@ function CredentialHelperCard() {
   return (
     <SettingCard
       settingId="credential-helper"
-      title="System credential helper"
-      description="After your accounts, fall back to credentials saved by git or another client. Turn off to test the accounts on their own."
+      title="系统凭据助手"
+      description="在账户之后，回退到 git 或其他客户端保存的凭据；关闭可单独测试账户。"
       action={<Switch checked={useCredentialHelper} onCheckedChange={setUseCredentialHelper} />}
     />
   );
@@ -241,7 +240,7 @@ function ModelField() {
     }
     const { ai: current } = useSettings.getState();
     if (preset.needsApiKey && !current.apiKey) {
-      toast.info('Enter your API key first — the model list is specific to your account');
+      toast.info('请先输入 API 密钥——模型列表与你的账户相关');
       return;
     }
     setLoading(true);
@@ -251,9 +250,9 @@ function ModelField() {
       );
       setModels(found);
       setOpen(found.length > 0);
-      if (found.length === 0) toast.info('The provider returned no models');
+      if (found.length === 0) toast.info('提供方未返回模型');
     } catch (error) {
-      toast.error(`Could not load models: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`无法加载模型：${(error as { message?: string }).message ?? error}`);
     } finally {
       setLoading(false);
     }
@@ -269,19 +268,19 @@ function ModelField() {
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-muted">
-          Model <span className="font-normal text-faint">· type any name or load the list your key can access</span>
+          Model <span className="font-normal text-faint">· 输入任意名称，或加载你的密钥可访问的列表</span>
         </span>
         <div className="flex items-center gap-1">
           {models.length > 0 && !open && (
-            <Hint label="Fetch the list again">
-              <Button variant="ghost" size="icon-sm" aria-label="Refresh model list" onClick={() => void refresh()} disabled={loading}>
+            <Hint label="重新获取列表">
+              <Button variant="ghost" size="icon-sm" aria-label="刷新模型列表" onClick={() => void refresh()} disabled={loading}>
                 <RefreshCw className="size-3.5" />
               </Button>
             </Hint>
           )}
           <Button variant="ghost" size="sm" onClick={() => void load()} disabled={loading}>
             {loading ? <Spinner /> : <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />}
-            {open ? 'Hide models' : models.length > 0 ? 'Show models' : 'Load models'}
+            {open ? '隐藏模型' : models.length > 0 ? '显示模型' : '加载模型'}
           </Button>
         </div>
       </div>
@@ -348,10 +347,10 @@ function CliAgentPicker() {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted">Detected on this machine</span>
+        <span className="text-xs font-medium text-muted">已检测到本机安装</span>
         <Button variant="ghost" size="sm" onClick={() => void scan()} disabled={scanning}>
           {scanning ? <Spinner /> : <RefreshCw className="size-3.5" />}
-          Scan again
+          重新扫描
         </Button>
       </div>
       {agents.map((agent) => {
@@ -378,7 +377,7 @@ function CliAgentPicker() {
                 <span className="truncate">{agent.label}</span>
                 {isActive && (
                   <Badge tone="primary">
-                    <Check className="size-3" /> In use
+                    <Check className="size-3" /> 使用中
                   </Badge>
                 )}
                 {agent.version && <span className="font-mono text-[11px] font-normal text-faint">{agent.version}</span>}
@@ -400,18 +399,18 @@ function CliAgentPicker() {
       {!scanning && agents.length === 0 && (
         <SettingEmpty
           icon={<SquareTerminal className="size-4" />}
-          title="No AI CLI found"
-          description="Install Claude Code, GitHub Copilot CLI, Codex CLI, Gemini CLI, OpenCode, Antigravity CLI or Cursor CLI, then scan again."
+          title="未找到 AI CLI"
+          description="安装 Claude Code、GitHub Copilot CLI、Codex CLI、Gemini CLI、OpenCode、Antigravity CLI 或 Cursor CLI，然后重新扫描。"
           action={
             <Button variant="secondary" size="sm" onClick={() => void scan()}>
-              <RefreshCw className="size-3.5" /> Scan again
+              <RefreshCw className="size-3.5" /> 重新扫描
             </Button>
           }
         />
       )}
       <p className="mt-1 text-[11px] leading-relaxed text-faint">
-        Requests run through the CLI on this machine with its own login and quota. AngKorGit stores no key and
-        sends nothing anywhere itself.
+        请求通过本机的 CLI 运行，使用其自身的登录与配额。AngKorGit 不存储任何密钥，
+        也不会自行向任何地方发送数据。
       </p>
     </div>
   );
@@ -436,7 +435,7 @@ function CommitStyleCard() {
   return (
     <SettingCard
       settingId="commit-style"
-      title="Commit message style"
+      title="提交消息风格"
       description={COMMIT_STYLE_PRESETS[commit.preset].description}
       action={
         <Select
@@ -458,12 +457,12 @@ function CommitStyleCard() {
     >
       <div className="flex flex-col gap-3">
         {commit.preset === 'custom' && (
-          <Field label="Your convention, in plain words">
+          <Field label="用自然语言描述你的约定">
             <Textarea
               value={commit.instructions}
               onChange={(e) => setCommitStyle({ instructions: e.target.value })}
               placeholder={
-                'e.g. Start with the affected module in brackets, write in past tense, and never use conventional-commit types.'
+                '例如：以方括号中的受影响模块开头，用过去时书写，绝不使用 conventional-commit 类型。'
               }
               rows={3}
             />
@@ -472,7 +471,7 @@ function CommitStyleCard() {
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted">
-              Branch prefix rules <span className="font-normal text-faint">· first match wins, applied by AngKorGit itself</span>
+              分支前缀规则 <span className="font-normal text-faint">· 首个匹配生效，由 AngKorGit 自身应用</span>
             </span>
             <Button
               variant="ghost"
@@ -482,15 +481,15 @@ function CommitStyleCard() {
               }
             >
               <Plus className="size-3.5" />
-              Add rule
+              添加规则
             </Button>
           </div>
           {commit.prefixRules.length > 0 ? (
             <div className="flex flex-col divide-y divide-border-subtle rounded-lg border border-border-subtle bg-surface-raised/40">
               <div className="grid grid-cols-[1fr_auto_1fr_28px] items-center gap-2 px-2.5 pt-2 text-[10px] font-semibold uppercase tracking-wide text-faint">
-                <span>Branch matches</span>
+                <span>分支匹配</span>
                 <span />
-                <span>Message starts with</span>
+                <span>消息以…开头</span>
                 <span />
               </div>
               {commit.prefixRules.map((rule, index) => (
@@ -511,7 +510,7 @@ function CommitStyleCard() {
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Remove rule"
+                    aria-label="移除规则"
                     onClick={() => removeRule(index)}
                   >
                     <Trash2 className="size-3.5 text-danger" />
@@ -521,7 +520,7 @@ function CommitStyleCard() {
             </div>
           ) : (
             <p className="rounded-lg border border-dashed border-border-subtle px-3 py-2.5 text-xs text-faint">
-              No rules. Add one to prefix messages by branch, for example{' '}
+              暂无规则。可按分支为消息添加前缀，例如{' '}
               <span className="font-mono">feature/*</span> → <span className="font-mono">[{'{suffix}'}]</span>.
             </p>
           )}
@@ -535,10 +534,10 @@ function CommitStyleCard() {
               On <span className="font-mono text-foreground">{branch}</span>
               {preview ? (
                 <>
-                  messages start with <span className="font-mono text-foreground">{preview}</span>
+                  消息以…开头 <span className="font-mono text-foreground">{preview}</span>
                 </>
               ) : (
-                <>messages get no prefix, no rule matches</>
+                <>无规则匹配时消息无前缀</>
               )}
             </p>
           )}
@@ -552,29 +551,29 @@ function CloneFolderCard() {
   const cloneRoot = useSettings((s) => s.cloneRoot);
   const setCloneRoot = useSettings((s) => s.setCloneRoot);
   const browse = async () => {
-    const dir = await pickDirectory('Choose the default clone folder');
+    const dir = await pickDirectory('选择默认克隆目录');
     if (dir) setCloneRoot(dir);
   };
   return (
     <SettingCard
       settingId="clone"
-      title="Clone destination"
-      description="The folder the clone dialog starts from. The last folder you cloned into is remembered here automatically."
+      title="克隆目录"
+      description="克隆对话框默认使用的目录。最近一次克隆使用的目录会自动保存到这里。"
       action={
         <span className="flex items-center gap-1.5">
           {cloneRoot && (
             <Button variant="ghost" size="sm" onClick={() => setCloneRoot(null)}>
-              Clear
+              清除
             </Button>
           )}
           <Button variant="secondary" size="sm" onClick={() => void browse()}>
-            <FolderOpen className="size-3.5" /> Choose folder
+            <FolderOpen className="size-3.5" /> 选择文件夹
           </Button>
         </span>
       }
     >
       <p className={cn('truncate font-mono text-[11px]', cloneRoot ? 'text-muted' : 'text-faint')} title={cloneRoot ?? undefined}>
-        {cloneRoot ? shortenHome(cloneRoot) : 'Not set — the dialog asks for a folder each time'}
+        {cloneRoot ? shortenHome(cloneRoot) : '未设置——每次克隆时选择文件夹'}
       </p>
     </SettingCard>
   );
@@ -604,7 +603,7 @@ function CliToolCard() {
     try {
       await ipc.cliUninstall();
       setStatus(null);
-      toast.success('Command line tool removed');
+      toast.success('命令行工具已移除');
     } catch (error) {
       toast.error(`Could not uninstall: ${(error as { message?: string }).message ?? error}`);
     } finally {
@@ -615,16 +614,16 @@ function CliToolCard() {
   return (
     <SettingCard
       settingId="cli"
-      title="Command line tool"
-      description="Open or clone a repository from the terminal as angkorgit or the short akg. Run akg --help for the full usage."
+      title="命令行工具"
+      description="在终端中以 angkorgit 或简写 akg 打开、克隆仓库。运行 akg --help 查看完整用法。"
       action={
         status ? (
           <Button variant="secondary" size="sm" disabled={busy} onClick={() => void uninstall()}>
-            Uninstall
+            卸载
           </Button>
         ) : (
           <Button size="sm" disabled={busy} onClick={() => void install()}>
-            Install
+            安装
           </Button>
         )
       }
@@ -659,20 +658,20 @@ function EditorCard() {
   return (
     <SettingCard
       settingId="editor"
-      title="External editor"
-      description="Open the repository or a file in an editor installed on this machine, from the toolbar, the palette and the file menus."
+      title="外部编辑器"
+      description="从工具栏、命令面板和文件菜单中，用本机安装的编辑器打开仓库或文件。"
       action={
         <Button variant="ghost" size="sm" onClick={() => void rescan()} disabled={loading}>
           {loading ? <Spinner /> : <RefreshCw className="size-3.5" />}
-          Scan again
+          重新扫描
         </Button>
       }
     >
       {editors.length === 0 && !loading ? (
         <SettingEmpty
           icon={<Code className="size-4" />}
-          title="No editor found"
-          description="Install your editor's command line launcher (VS Code calls it the shell command) and scan again."
+          title="未找到编辑器"
+          description="安装编辑器的命令行启动器（VS Code 称之为 shell 命令）后重新扫描。"
         />
       ) : (
         <div className="flex flex-col gap-1.5">
@@ -701,7 +700,7 @@ function EditorCard() {
                     <span className="truncate">{editor.label}</span>
                     {isActive && (
                       <Badge tone="primary">
-                        <Check className="size-3" /> In use
+                        <Check className="size-3" /> 使用中
                       </Badge>
                     )}
                   </p>
@@ -732,22 +731,22 @@ function ReviewStyleCard() {
   return (
     <SettingCard
       settingId="review"
-      title="AI review conventions"
-      description="What the AI reviewer pays attention to when it reviews staged changes. Applies to every repository."
+      title="AI 审查约定"
+      description="AI 审查者在审查暂存更改时关注的内容，适用于所有仓库。"
     >
       <div className="flex flex-col gap-2">
         <Textarea
           value={review.instructions}
           onChange={(e) => setReviewStyle({ instructions: e.target.value })}
           placeholder={
-            'e.g. Flag any raw SQL outside the repository layer. We use React hooks only, no class components. Be strict about missing error handling and missing tests.'
+            '例如：标记仓库层之外的裸 SQL。我们只使用 React hooks，不用类组件；对缺失的错误处理和缺失的测试要严格。'
           }
           rows={4}
         />
         <p className="text-[11px] leading-relaxed text-faint">
-          Per-project rules: commit <span className="rounded bg-surface-raised px-1 py-0.5 font-mono">{PROJECT_REVIEW_FILE}</span>{' '}
-          to a repository and its content joins these conventions for that repository, so the whole team
-          reviews by the same rules. Project rules win on conflict.
+          项目级规则：提交 <span className="rounded bg-surface-raised px-1 py-0.5 font-mono">{PROJECT_REVIEW_FILE}</span>{' '}
+          到仓库后，其内容会加入该仓库的这些约定，让整个团队
+          按同一套规则审查。项目规则在冲突时优先。
         </p>
       </div>
     </SettingCard>
@@ -765,14 +764,14 @@ function RepoShortcutsCard() {
   return (
     <SettingCard
       settingId="repo-shortcuts"
-      title="Repository shortcuts"
-      description="A key combination that switches to a repository from anywhere in the app, opening it if it is not already open. Right-click a tab or a recent repository and choose Keyboard shortcut… to add one."
+      title="仓库快捷键"
+      description="可在应用任意位置切换至指定仓库的按键组合；若该仓库尚未打开则会自动打开。在标签页或最近仓库上右键并选择“键盘快捷键…”即可添加。"
     >
       {entries.length === 0 ? (
         <SettingEmpty
           icon={<Keyboard className="size-4" />}
-          title="No repository shortcuts yet"
-          description="Right-click a repository tab, or a repository on the welcome page, to give it one."
+          title="暂无仓库快捷键"
+          description="右键点击仓库标签页或欢迎页中的仓库即可设置快捷键。"
         />
       ) : (
         <div className="flex flex-col" data-repo-shortcuts>
@@ -789,11 +788,11 @@ function RepoShortcutsCard() {
                     <Kbd key={i}>{label}</Kbd>
                   ))}
                 </span>
-                <Hint label="Remove shortcut">
+                <Hint label="移除快捷键">
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Remove the shortcut for ${entry.name}`}
+                    aria-label={`移除 ${entry.name} 的快捷键`}
                     onClick={() => setRepoShortcut(entry.path, null)}
                   >
                     <X className="size-3.5" />
@@ -809,31 +808,31 @@ function RepoShortcutsCard() {
 }
 
 const SHORTCUTS: Array<[string, string[]]> = [
-  ['Command palette', ['mod', 'K']],
-  ['Switch to a recent repository', ['mod', 'P']],
-  ['Open a repository in a new tab', ['mod', 'T']],
-  ['Toggle terminal', ['mod', '`']],
-  ['Toggle sidebar', ['mod', 'B']],
-  ['Undo / redo operation', ['mod', 'Z / ⇧Z']],
-  ['Refresh repository', ['mod', 'R']],
-  ['Settings', ['mod', ',']],
-  ['Switch to tab 1 to 9', ['mod', '1 … 9']],
-  ['Previous / next tab', ['mod', '⇧', '[ / ]']],
-  ['Close tab', ['mod', 'W']],
-  ['Commit staged changes', ['mod', '⏎']],
-  ['Previous / next commit', ['↑ / ↓']],
-  ['First / last commit', ['Home / End']],
-  ['Open the commit\u2019s files / back to the graph', ['→ / ←']],
-  ['Next change, wrapping (diff open)', ['→']],
-  ['Previous / next file (file list)', ['↑ / ↓']],
-  ['Search commits / find in diff', ['mod', 'F']],
-  ['Previous match (find in diff)', ['⇧', '⏎']],
-  ['Select / copy diff side', ['mod', 'A / C']],
-  ['Save (file editor)', ['mod', 'S']],
-  ['Zoom in / out / reset', ['mod', '+ / − / 0']],
-  ['Previous / next change (diff, file history)', ['P / N']],
-  ['Previous / next file (diff)', ['[ / ]']],
-  ['Close diff view', ['Esc']],
+  ['命令面板', ['mod', 'K']],
+  ['切换到最近使用的仓库', ['mod', 'P']],
+  ['在新标签页中打开仓库', ['mod', 'T']],
+  ['切换终端', ['mod', '`']],
+  ['切换侧边栏', ['mod', 'B']],
+  ['撤销/重做操作', ['mod', 'Z / ⇧Z']],
+  ['刷新仓库', ['mod', 'R']],
+  ['设置', ['mod', ',']],
+  ['切换到第 1 至 9 个标签页', ['mod', '1 … 9']],
+  ['上一个 / 下一个标签页', ['mod', '⇧', '[ / ]']],
+  ['关闭标签页', ['mod', 'W']],
+  ['提交暂存的更改', ['mod', '⏎']],
+  ['上一个/下一个提交', ['↑ / ↓']],
+  ['第一个/最后一个提交', ['Home / End']],
+  ['打开提交的文件 / 返回提交图', ['→ / ←']],
+  ['下一个改动（循环，打开差异时）', ['→']],
+  ['上一个 / 下一个文件（文件列表）', ['↑ / ↓']],
+  ['搜索提交 / diff 内查找', ['mod', 'F']],
+  ['上一个匹配（diff 内查找）', ['⇧', '⏎']],
+  ['选择/复制 diff 一侧', ['mod', 'A / C']],
+  ['保存（文件编辑器）', ['mod', 'S']],
+  ['放大/缩小/重置', ['mod', '+ / − / 0']],
+  ['上一个 / 下一个改动（差异、文件历史）', ['P / N']],
+  ['上一个/下一个文件（diff）', ['[ / ]']],
+  ['关闭 diff 视图', ['Esc']],
 ];
 
 export function SettingsDialog() {
@@ -941,9 +940,9 @@ export function SettingsDialog() {
     try {
       await ipc.configSet(repo?.path ?? null, 'user.name', gitName, !repo);
       await ipc.configSet(repo?.path ?? null, 'user.email', gitEmail, !repo);
-      toast.success('Git identity saved');
+      toast.success('已保存 Git 身份');
     } catch (error) {
-      toast.error(`Save failed: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`保存失败：${(error as { message?: string }).message ?? error}`);
     }
   };
 
@@ -959,11 +958,11 @@ export function SettingsDialog() {
       setGitEmail(profile.email);
       toast.success(
         repo
-          ? `${repo.name} now uses the "${profile.label}" profile`
-          : `Global identity set to "${profile.label}"`,
+          ? `仓库 ${repo.name} 现在使用配置“${profile.label}”`
+          : `全局身份已设为“${profile.label}”`,
       );
     } catch (error) {
-      toast.error(`Apply failed: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`应用失败：${(error as { message?: string }).message ?? error}`);
     }
   };
 
@@ -991,10 +990,10 @@ export function SettingsDialog() {
   };
   const removeProfile = async (profile: IdentityProfile) => {
     const ok = await confirmDialog({
-      title: `Remove profile "${profile.label}"?`,
+      title: `移除配置“${profile.label}”？`,
       description:
-        'Repositories already assigned to it keep the identity written in their config; they just lose the profile link.',
-      confirmLabel: 'Remove profile',
+        '已分配该配置的仓库会保留写入其配置的身份，只是失去配置关联。',
+      confirmLabel: '移除配置',
       destructive: true,
     });
     if (ok) settings.removeProfile(profile.id);
@@ -1041,19 +1040,19 @@ export function SettingsDialog() {
           }
         }}
       >
-        <DialogTitle className="sr-only">Settings</DialogTitle>
+        <DialogTitle className="sr-only">设置</DialogTitle>
         <div className="flex h-[560px] max-h-[80vh]">
           <nav className="flex w-52 shrink-0 flex-col border-r border-border-subtle bg-surface">
             <p className="px-4 pb-2 pt-4 text-xs font-semibold uppercase tracking-wide text-faint">
-              Settings
+              设置
             </p>
             <div className="px-3 pb-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2 top-2 size-3.5 text-faint" />
                 <Input
                   ref={searchRef}
-                  aria-label="Filter settings"
-                  placeholder="Filter settings…"
+                  aria-label="过滤设置"
+                  placeholder="过滤设置…"
                   className="h-8 pl-7 pr-7 text-xs"
                   value={query}
                   spellCheck={false}
@@ -1068,10 +1067,10 @@ export function SettingsDialog() {
                   }}
                 />
                 {query && (
-                  <Hint label="Clear settings filter">
+                  <Hint label="清除设置过滤">
                     <button
                       type="button"
-                      aria-label="Clear settings filter"
+                      aria-label="清除设置过滤"
                       className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-md text-muted hover:text-foreground"
                       onClick={() => { setQuery(''); searchRef.current?.focus(); }}
                     >
@@ -1113,9 +1112,9 @@ export function SettingsDialog() {
 
           <div className="flex min-w-0 flex-1 flex-col bg-background">
             <header className="shrink-0 border-b border-border-subtle px-6 pb-4 pt-5">
-              <h2 className="text-base font-semibold">{sections.length ? active.label : 'Settings'}</h2>
+              <h2 className="text-base font-semibold">{sections.length ? active.label : '设置'}</h2>
               <p className="mt-0.5 text-xs text-muted" role={filtering ? 'status' : undefined}>
-                {filtering ? `${matches.length} matching ${matches.length === 1 ? 'setting' : 'settings'}` : active.description}
+                {filtering ? `匹配 ${matches.length} 项设置` : active.description}
               </p>
             </header>
             <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-6">
@@ -1123,24 +1122,24 @@ export function SettingsDialog() {
               {filtering && matches.length === 0 && (
                 <SettingEmpty
                   icon={<Search className="size-4" />}
-                  title="No matching settings"
-                  description="Try another title or keyword."
-                  action={<Button variant="secondary" size="sm" onClick={() => { setQuery(''); searchRef.current?.focus(); }}>Clear filter</Button>}
+                  title="没有匹配的设置"
+                  description="换一个标题或关键词试试。"
+                  action={<Button variant="secondary" size="sm" onClick={() => { setQuery(''); searchRef.current?.focus(); }}>清除过滤</Button>}
                 />
               )}
               {sections.length > 0 && section === 'appearance' && (
                 <div className="flex flex-col gap-4">
                   <SettingCard
                     settingId="theme"
-                    title="Theme"
-                    description="Popular editor palettes — surfaces and syntax colors follow the theme."
+                    title="主题"
+                    description="常用编辑器配色——界面与语法颜色跟随主题。"
                   >
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {THEMES.map((t) => (
                         <button
                           key={t.id}
                           onClick={() => settings.setTheme(t.id)}
-                          aria-label={`Theme: ${t.label}`}
+                          aria-label={`主题：${t.label}`}
                           className={cn(
                             'group flex flex-col overflow-hidden rounded-lg border text-left transition-colors',
                             settings.theme === t.id
@@ -1186,14 +1185,14 @@ export function SettingsDialog() {
 
                   <SettingCard
                     settingId="accent"
-                    title="Accent color"
-                    description="Buttons, highlights and focus follow your accent. Graph and diff colors keep their meaning."
+                    title="强调色"
+                    description="按钮、高亮与焦点跟随强调色，提交图与 diff 颜色保持其含义。"
                   >
                     <div className="flex items-center gap-3">
                       {ACCENTS.map((accent) => (
                         <Hint key={accent.id} label={accent.label}>
                           <button
-                            aria-label={`Accent: ${accent.label}`}
+                            aria-label={`强调色：${accent.label}`}
                             onClick={() => settings.setAccent(accent.id)}
                             className={cn(
                               'flex size-8 items-center justify-center rounded-full transition-transform hover:scale-110',
@@ -1211,7 +1210,7 @@ export function SettingsDialog() {
 
                   <SettingCard
                     settingId="zoom"
-                    title="Zoom"
+                    title="缩放"
                     description={
                       <>
                         Also <Kbd>{modKey()}</Kbd> <Kbd>+</Kbd> / <Kbd>{modKey()}</Kbd> <Kbd>−</Kbd> anywhere
@@ -1222,7 +1221,7 @@ export function SettingsDialog() {
                         <Button
                           variant="secondary"
                           size="icon-sm"
-                          aria-label="Zoom out"
+                          aria-label="缩小"
                           disabled={settings.zoom <= ZOOM_MIN}
                           onClick={settings.zoomOut}
                         >
@@ -1230,7 +1229,7 @@ export function SettingsDialog() {
                         </Button>
                         <button
                           className="w-14 text-center font-mono text-xs text-muted hover:text-foreground"
-                          title="Reset zoom"
+                          title="重置缩放"
                           onClick={settings.zoomReset}
                         >
                           {Math.round(settings.zoom * 100)}%
@@ -1238,7 +1237,7 @@ export function SettingsDialog() {
                         <Button
                           variant="secondary"
                           size="icon-sm"
-                          aria-label="Zoom in"
+                          aria-label="放大"
                           disabled={settings.zoom >= ZOOM_MAX}
                           onClick={settings.zoomIn}
                         >
@@ -1250,8 +1249,8 @@ export function SettingsDialog() {
 
                   <SettingCard
                     settingId="motion"
-                    title="Reduce motion"
-                    description="Minimize animations across the app"
+                    title="减少动效"
+                    description="减少整个应用中的动画"
                     action={<Switch checked={settings.reduceMotion} onCheckedChange={settings.setReduceMotion} />}
                   />
 
@@ -1263,8 +1262,8 @@ export function SettingsDialog() {
                 <div className="flex flex-col gap-4">
                   <SettingCard
                     settingId="auto-fetch"
-                    title="Auto fetch"
-                    description="Fetch from the first remote in the background so teammates' commits show up by themselves. Failures stay silent."
+                    title="自动拉取"
+                    description="在后台从第一个远端拉取，让队友的提交自动出现；失败保持静默。"
                     action={
                       <Select
                         value={String(settings.autoFetchMinutes)}
@@ -1274,10 +1273,10 @@ export function SettingsDialog() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="0">Off</SelectItem>
-                          <SelectItem value="1">Every minute</SelectItem>
-                          <SelectItem value="5">Every 5 minutes</SelectItem>
-                          <SelectItem value="15">Every 15 minutes</SelectItem>
+                          <SelectItem value="0">关闭</SelectItem>
+                          <SelectItem value="1">每分钟</SelectItem>
+                          <SelectItem value="5">每 5 分钟</SelectItem>
+                          <SelectItem value="15">每 15 分钟</SelectItem>
                         </SelectContent>
                       </Select>
                     }
@@ -1285,8 +1284,8 @@ export function SettingsDialog() {
 
                   <SettingCard
                     settingId="pull-requests"
-                    title="Pull requests"
-                    description="Show the pull requests section in the sidebar, loaded through your connected account."
+                    title="拉取请求"
+                    description="在侧边栏显示拉取请求区块，通过已关联账户加载。"
                     action={
                       <Switch
                         checked={settings.showPullRequests}
@@ -1303,11 +1302,11 @@ export function SettingsDialog() {
 
                   <SettingCard
                     settingId="identity"
-                    title={repo ? 'Identity for this repository' : 'Global identity'}
+                    title={repo ? '此仓库的身份' : '全局身份'}
                     description={
                       repo
-                        ? 'The name and email written on commits made here. Saved to this repository, so it wins over your global git config.'
-                        : 'The name and email written on commits when a repository has no identity of its own.'
+                        ? '在此处提交时写入的姓名和邮箱，保存到本仓库，优先于全局 git 配置。'
+                        : '仓库没有自己的身份时，提交时写入的姓名和邮箱。'
                     }
                     action={
                       activeProfile ? (
@@ -1319,9 +1318,9 @@ export function SettingsDialog() {
                   >
                     <div className="grid grid-cols-2 gap-3">
                       <Field label="Name">
-                        <Input value={gitName} onChange={(e) => setGitName(e.target.value)} placeholder="Your Name" />
+                        <Input value={gitName} onChange={(e) => setGitName(e.target.value)} placeholder="你的姓名" />
                       </Field>
-                      <Field label="Email">
+                      <Field label="邮箱">
                         <Input
                           value={gitEmail}
                           onChange={(e) => setGitEmail(e.target.value)}
@@ -1331,22 +1330,22 @@ export function SettingsDialog() {
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <span className="text-[11px] text-faint">
-                        {repo ? `Writes user.name and user.email to ${repo.name}/.git/config` : 'Writes user.name and user.email to ~/.gitconfig'}
+                        {repo ? `将 user.name 和 user.email 写入 ${repo.name}/.git/config` : '将 user.name 和 user.email 写入 ~/.gitconfig'}
                       </span>
                       <Button size="sm" onClick={() => void saveIdentity()}>
-                        Save identity
+                        保存身份
                       </Button>
                     </div>
                   </SettingCard>
 
                   <SettingCard
                     settingId="profiles"
-                    title="Profiles"
-                    description="Work and personal identities, each with the hosting accounts linked to it. A repository is assigned to one profile the first time you commit or push, and that choice stays with the repository."
+                    title="配置文件"
+                    description="工作与个人身份，各自关联托管平台账户。仓库在首次提交或推送时被分配到某个配置，该选择随仓库保留。"
                     action={
                       !addingProfile && settings.profiles.length > 0 ? (
                         <Button variant="secondary" size="sm" onClick={() => setAddingProfile(true)}>
-                          <Plus className="size-3.5" /> New profile
+                          <Plus className="size-3.5" /> 新建配置
                         </Button>
                       ) : undefined
                     }
@@ -1369,7 +1368,7 @@ export function SettingsDialog() {
                                   <span className="truncate">{profile.label}</span>
                                   {isActive && (
                                     <Badge tone="primary">
-                                      <Check className="size-3" /> {repo ? 'In use here' : 'In use'}
+                                      <Check className="size-3" /> {repo ? '此处使用中' : '使用中'}
                                     </Badge>
                                   )}
                                 </p>
@@ -1379,21 +1378,21 @@ export function SettingsDialog() {
                               </div>
                               {!isActive && (
                                 <Button variant="secondary" size="sm" onClick={() => void applyProfile(profile)}>
-                                  {repo ? 'Use for this repo' : 'Use'}
+                                  {repo ? '用于此仓库' : 'Use'}
                                 </Button>
                               )}
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon-sm" aria-label={`${profile.label} profile actions`}>
+                                  <Button variant="ghost" size="icon-sm" aria-label={`${profile.label} 配置操作`}>
                                     <MoreHorizontal className="size-3.5" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                   <DropdownMenuItem disabled={isActive} onClick={() => void applyProfile(profile)}>
-                                    <Check /> {repo ? 'Use for this repo' : 'Use as global identity'}
+                                    <Check /> {repo ? '用于此仓库' : '用作全局身份'}
                                   </DropdownMenuItem>
                                   <DropdownMenuItem destructive onClick={() => void removeProfile(profile)}>
-                                    <Trash2 /> Remove profile…
+                                    <Trash2 /> 移除配置…
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -1402,13 +1401,13 @@ export function SettingsDialog() {
                               <div className="mt-3 flex flex-col gap-1.5 border-t border-border-subtle pt-2.5">
                                 <div className="flex items-baseline justify-between gap-2">
                                   <span className="text-[11px] font-medium text-faint">
-                                    Linked accounts
+                                    已关联账户
                                     <span className="font-normal">
                                       {' '}· {sortedAccounts.filter((a) => profile.accounts?.[a.host] === a.username).length} of{' '}
                                       {sortedAccounts.length}
                                     </span>
                                   </span>
-                                  <span className="text-[11px] text-faint">Tried first for their host</span>
+                                  <span className="text-[11px] text-faint">优先用于其主机</span>
                                 </div>
                                 <div className="flex flex-col divide-y divide-border-subtle rounded-md border border-border-subtle bg-surface">
                                   {sortedAccounts.map((account) => {
@@ -1434,7 +1433,7 @@ export function SettingsDialog() {
                                         </span>
                                         <Switch
                                           checked={linked}
-                                          aria-label={`Link ${account.username} on ${account.host} to ${profile.label}`}
+                                          aria-label={`将 ${account.host} 上的 ${account.username} 关联到 ${profile.label}`}
                                           onCheckedChange={(on) => setAccountLinked(profile, account, on === true)}
                                         />
                                       </label>
@@ -1450,11 +1449,11 @@ export function SettingsDialog() {
                       {settings.profiles.length === 0 && !addingProfile && (
                         <SettingEmpty
                           icon={<UsersRound className="size-4" />}
-                          title="No profiles yet"
-                          description="Add Work and Personal once, then every repository picks the right name, email and account."
+                          title="还没有配置"
+                          description="一次性添加“工作”和“个人”，之后每个仓库都会自动选用正确的姓名、邮箱和账户。"
                           action={
                             <Button variant="secondary" size="sm" onClick={() => setAddingProfile(true)}>
-                              <Plus className="size-3.5" /> New profile
+                              <Plus className="size-3.5" /> 新建配置
                             </Button>
                           }
                         />
@@ -1462,12 +1461,12 @@ export function SettingsDialog() {
 
                       {addingProfile && (
                         <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                          <p className="mb-3 text-xs font-medium text-foreground">New profile</p>
+                          <p className="mb-3 text-xs font-medium text-foreground">新建配置</p>
                           <div className="grid grid-cols-3 gap-3">
-                            <Field label="Label">
+                            <Field label="名称">
                               <Input
                                 autoFocus
-                                placeholder="Work"
+                                placeholder="工作"
                                 value={profileLabel}
                                 onChange={(e) => setProfileLabel(e.target.value)}
                                 onKeyDown={(e) => {
@@ -1478,7 +1477,7 @@ export function SettingsDialog() {
                             </Field>
                             <Field label="Name">
                               <Input
-                                placeholder="Your Name"
+                                placeholder="你的姓名"
                                 value={profileName}
                                 onChange={(e) => setProfileName(e.target.value)}
                                 onKeyDown={(e) => {
@@ -1487,7 +1486,7 @@ export function SettingsDialog() {
                                 }}
                               />
                             </Field>
-                            <Field label="Email">
+                            <Field label="邮箱">
                               <Input
                                 placeholder="you@company.com"
                                 value={profileEmail}
@@ -1501,18 +1500,18 @@ export function SettingsDialog() {
                           </div>
                           <div className="mt-3 flex items-center justify-between gap-3">
                             <span className="text-[11px] text-faint">
-                              Link hosting accounts to the profile after adding it.
+                              添加后可将托管账户关联到该配置。
                             </span>
                             <span className="flex gap-2">
                               <Button variant="ghost" size="sm" onClick={() => setAddingProfile(false)}>
-                                Cancel
+                                取消
                               </Button>
                               <Button
                                 size="sm"
                                 disabled={!profileLabel.trim() || !profileName.trim() || !profileEmail.trim()}
                                 onClick={addProfile}
                               >
-                                Add profile
+                                添加配置
                               </Button>
                             </span>
                           </div>
@@ -1535,11 +1534,11 @@ export function SettingsDialog() {
                 <div className="flex flex-col gap-4">
                   <SettingCard
                     settingId="provider"
-                    title="Provider"
+                    title="提供方"
                     description={
                       settings.ai.provider === 'cli'
-                        ? 'Uses an AI CLI already installed on this machine — Claude Code, GitHub Copilot CLI, Codex, Gemini CLI, OpenCode, Antigravity or Cursor CLI — with its own login and quota. No API key needed.'
-                        : 'Used for commit messages, diff explanations, conflict help and reviews. Local models via Ollama or LM Studio need no API key.'
+                        ? '使用本机已安装的 AI CLI 工具——Claude Code、GitHub Copilot CLI、Codex、Gemini CLI、OpenCode、Antigravity 或 Cursor CLI——享有其自身登录态与配额，无需 API 密钥。'
+                        : '用于提交消息、diff 解释、冲突帮助与审查。通过 Ollama 或 LM Studio 的本地模型无需 API 密钥。'
                     }
                     action={
                       <Select
@@ -1563,18 +1562,18 @@ export function SettingsDialog() {
                       {settings.ai.provider === 'cli' ? (
                         <>
                           <CliAgentPicker />
-                          <Field label="Model override" hint="optional, the CLI's default when empty">
+                          <Field label="模型覆盖" hint="可选，留空使用 CLI 默认值">
                             <Input
                               value={settings.ai.model}
                               onChange={(e) => settings.setAi({ model: e.target.value })}
-                              placeholder="CLI default"
+                              placeholder="CLI 默认"
                             />
                           </Field>
                         </>
                       ) : (
                         <>
                           {preset.needsApiKey && (
-                            <Field label="API key">
+                            <Field label="API 密钥">
                               <Input
                                 type="password"
                                 value={settings.ai.apiKey}
@@ -1583,7 +1582,7 @@ export function SettingsDialog() {
                               />
                             </Field>
                           )}
-                          <Field label="Base URL" hint={`optional, defaults to ${preset.defaultBaseUrl}`}>
+                          <Field label="基础 URL" hint={`可选，默认为 ${preset.defaultBaseUrl}`}>
                             <Input
                               value={settings.ai.baseUrl ?? ''}
                               onChange={(e) => settings.setAi({ baseUrl: e.target.value })}
@@ -1598,21 +1597,21 @@ export function SettingsDialog() {
                           {aiStatus === 'ok' && (
                             <>
                               <span className="size-1.5 rounded-full bg-success" />
-                              <span className="text-success">Reachable</span>
+                              <span className="text-success">可访问</span>
                             </>
                           )}
                           {aiStatus === 'fail' && (
                             <>
                               <span className="size-1.5 rounded-full bg-danger" />
-                              <span className="text-danger">Not reachable. Check the key, URL or that the local server is running.</span>
+                              <span className="text-danger">无法访问。请检查密钥、URL 或本地服务是否运行。</span>
                             </>
                           )}
-                          {aiStatus === 'untested' && <span className="text-faint">Connection not tested yet</span>}
-                          {aiStatus === 'stale' && <span className="text-faint">Settings changed since the last test</span>}
+                          {aiStatus === 'untested' && <span className="text-faint">连接尚未测试</span>}
+                          {aiStatus === 'stale' && <span className="text-faint">自上次测试后设置已更改</span>}
                         </span>
                         <Button variant="secondary" size="sm" onClick={() => void testAi()} disabled={testing}>
                           {testing ? <Spinner /> : <Wifi className="size-3.5" />}
-                          Test connection
+                          测试连接
                         </Button>
                       </div>
                     </div>
@@ -1624,7 +1623,7 @@ export function SettingsDialog() {
 
               {sections.length > 0 && section === 'shortcuts' && (
                 <div className="flex flex-col gap-4">
-                  <SettingCard settingId="keyboard" title="Keyboard shortcuts">
+                  <SettingCard settingId="keyboard" title="键盘快捷键">
                     <div className="flex flex-col">
                       {SHORTCUTS.map(([label, keys], index) => (
                         <div key={label}>

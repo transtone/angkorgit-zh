@@ -53,24 +53,24 @@ const hue: Record<string, number> = { 'Sokha Chan': 150, 'Dara Kim': 300, 'Maly 
 ---
 
 <div class="flex h-11 shrink-0 items-center gap-2 border-b border-border-subtle bg-surface px-3">
-  <div class="flex h-8 w-[220px] items-center gap-2 rounded-md border border-border bg-background px-2.5 text-[12.5px] text-faint"><span set:html={icon('search', 'h-3.5 w-3.5')} /> Search commits…</div>
-  <div class="flex h-8 w-[150px] items-center gap-2 rounded-md border border-border bg-background px-2.5 text-[12.5px] text-faint"><span set:html={icon('user', 'h-3.5 w-3.5')} /> Filter author…</div>
-  <span class="ml-auto text-[12.5px] text-muted">200+ commits</span>
+  <div class="flex h-8 w-[220px] items-center gap-2 rounded-md border border-border bg-background px-2.5 text-[12.5px] text-faint"><span set:html={icon('search', 'h-3.5 w-3.5')} /> 搜索提交…</div>
+  <div class="flex h-8 w-[150px] items-center gap-2 rounded-md border border-border bg-background px-2.5 text-[12.5px] text-faint"><span set:html={icon('user', 'h-3.5 w-3.5')} /> 按作者过滤…</div>
+  <span class="ml-auto text-[12.5px] text-muted">200+ 次提交</span>
   <span class="text-muted" set:html={icon('sliders', 'h-4 w-4')} />
 </div>
 <div class="grid h-6 shrink-0 grid-cols-[150px_106px_1fr_110px_72px_60px] items-center border-b border-border-subtle px-1 pr-4 text-[10.5px] uppercase tracking-wide text-faint">
-  <span class="pl-1">Branch / tag</span><span>Graph</span><span>Message</span><span>Author</span><span>Hash</span><span class="text-right">Date</span>
+  <span class="pl-1">分支 / 标签</span><span>图表</span><span>消息</span><span>作者</span><span>哈希</span><span class="text-right">日期</span>
 </div>
 <div class="flex h-9 shrink-0 items-center gap-2 whitespace-nowrap border-b border-dashed border-primary/40 bg-primary/10 pl-1 pr-4 [&>*]:shrink-0">
   <span class="w-[150px] shrink-0"></span>
   <svg width={W} height="36" viewBox={`0 0 ${W} 36`} fill="none" aria-hidden="true" class="shrink-0 -mr-2"><path d={`M${X(0)} 18 V36`} stroke={color(0)} stroke-width="2" /><circle cx={X(0)} cy="18" r="6" stroke={color(0)} stroke-width="2" stroke-dasharray="3 3" fill="hsl(var(--background))" /></svg>
   <span class="text-primary" set:html={icon('pencil', 'h-3.5 w-3.5')} />
   <span class="font-mono text-[12px] text-primary">// WIP</span>
-  <span class="text-[13px] text-foreground">6 uncommitted changes</span>
-  <span class="rounded-full border border-danger/40 bg-danger/10 px-2 py-px text-[11px] text-danger">1 conflicted</span>
-  <span class="rounded-full border border-success/40 bg-success/10 px-2 py-px text-[11px] text-success">2 staged</span>
-  <span class="rounded-full border border-info/40 bg-info/10 px-2 py-px text-[11px] text-info">4 modified</span>
-  <span class="ml-auto rounded-md border border-primary/60 px-2.5 py-0.5 text-[12px] text-primary">View changes</span>
+  <span class="text-[13px] text-foreground">6 个未提交的更改</span>
+  <span class="rounded-full border border-danger/40 bg-danger/10 px-2 py-px text-[11px] text-danger">1 个冲突</span>
+  <span class="rounded-full border border-success/40 bg-success/10 px-2 py-px text-[11px] text-success">2 个已暂存</span>
+  <span class="rounded-full border border-info/40 bg-info/10 px-2 py-px text-[11px] text-info">4 个修改</span>
+  <span class="ml-auto rounded-md border border-primary/60 px-2.5 py-0.5 text-[12px] text-primary">查看更改</span>
 </div>
 <div class="relative min-h-0 flex-1 overflow-hidden">
   {
@@ -125,7 +125,7 @@ const hue: Record<string, number> = { 'Sokha Chan': 150, 'Dara Kim': 300, 'Maly 
         </span>
         <span class="truncate text-[12.5px] text-muted">{row.author}</span>
         <span class="font-mono text-[11.5px] text-faint">{row.hash}</span>
-        <span class="text-right font-mono text-[11.5px] text-faint">1y ago</span>
+        <span class="text-right font-mono text-[11.5px] text-faint">1 年前</span>
       </div>
     ))
   }

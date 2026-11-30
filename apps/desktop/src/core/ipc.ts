@@ -20,6 +20,7 @@ import type {
   RecentRepository,
   RepositoryScan,
   RemoteInfo,
+  RemoteRefStatus,
   RepositoryInfo,
   StashInfo,
   PullPreview,
@@ -279,7 +280,7 @@ async function demoPushOutcome(message: string, noVerify: boolean, rejectable: b
   if (demoHooks() === 'fail' && !noVerify) {
     const failure: IpcError = {
       code: 'hook_failed',
-      message: 'The pre-push hook failed (exit code 1).',
+      message: 'pre-push 钩子执行失败（退出码 1）。',
       detail: [
         'Running the test suite before pushing…',
         '\u001b[31mFAIL\u001b[39m tests/unit/graphLayout.test.ts > keeps lanes stable across pages',
@@ -294,7 +295,7 @@ async function demoPushOutcome(message: string, noVerify: boolean, rejectable: b
     const rejected: IpcError = {
       code: 'non_fast_forward',
       message:
-        'The remote has commits this branch does not have yet. Pull with rebase to bring them in first, or force push if you rewrote commits that were already pushed (amend or rebase).',
+        '远端包含此分支尚未拥有的提交。请先用变基拉取将其取回；如果你重写了已推送的提交（修订或变基），则可选择强制推送。',
     };
     throw rejected;
   }
@@ -433,7 +434,7 @@ export const ipc = {
   },
 
   async configGet(path: string | null, key: string): Promise<string | null> {
-    if (!isTauri()) return key === 'user.name' ? 'Demo User' : key === 'user.email' ? 'demo@angkorgit.dev' : null;
+    if (!isTauri()) return key === 'user.name' ? '演示用户' : key === 'user.email' ? 'demo@angkorgit.dev' : null;
     return invoke('config_get', { path, key });
   },
   async configSet(path: string | null, key: string, value: string, global: boolean): Promise<void> {
@@ -516,7 +517,7 @@ export const ipc = {
     return invoke('discard_line', { path, file, kind, lineNo });
   },
   async readFile(path: string, file: string): Promise<string> {
-    if (!isTauri()) return '// demo mode — editing is available in the desktop app\n';
+    if (!isTauri()) return '// 演示模式——编辑功能可在桌面应用中使用\n';
     return invoke('read_file', { path, file });
   },
   async writeFile(path: string, file: string, content: string): Promise<void> {
@@ -568,7 +569,7 @@ export const ipc = {
     return invoke('history_unpushed', { path });
   },
   async revert(path: string, oid: string): Promise<OpOutcome> {
-    if (!isTauri()) return { status: 'ok', message: 'Reverted (demo)' };
+    if (!isTauri()) return { status: 'ok', message: '已还原（演示）' };
     return invoke('commit_revert', { path, oid });
   },
 
@@ -658,6 +659,10 @@ export const ipc = {
     }
     return invoke('branch_merge', { path, name, noFf });
   },
+  async fastForward(path: string, target: string, source: string): Promise<OpOutcome> {
+    if (!isTauri()) return { status: 'fast_forward', message: `已将 ${target} 快进到 ${source}` };
+    return invoke('branch_fast_forward', { path, target, source });
+  },
   async mergeAbort(path: string): Promise<void> {
     if (!isTauri()) return;
     return invoke('merge_abort', { path });
@@ -675,7 +680,7 @@ export const ipc = {
     return invoke('branch_rebase', { path, upstream });
   },
   async rebaseContinue(path: string): Promise<OpOutcome> {
-    if (!isTauri()) return { status: 'ok', message: 'Rebase complete (demo)' };
+    if (!isTauri()) return { status: 'ok', message: '变基完成（演示）' };
     return invoke('rebase_continue', { path });
   },
   async rebaseAbort(path: string): Promise<void> {
@@ -731,6 +736,20 @@ export const ipc = {
     if (!isTauri()) return;
     return invoke('remote_remove', { path, name });
   },
+  async remoteRefStatus(path: string, remote: string): Promise<RemoteRefStatus> {
+    if (!isTauri()) {
+      return { staleRefs: [], tags: demo.demoTags.map((tag) => ({ name: tag.name, status: 'synced' as const })) };
+    }
+    return invoke('remote_ref_status', { path, remote });
+  },
+  async remoteStaleRefs(path: string, remote: string): Promise<string[]> {
+    if (!isTauri()) return [];
+    return invoke('remote_stale_refs', { path, remote });
+  },
+  async deleteStaleRemoteRef(path: string, refName: string, expectedOid: string): Promise<OpOutcome> {
+    if (!isTauri()) return { status: 'ok', message: '已删除远程跟踪引用（演示）' };
+    return invoke('remote_delete_stale_ref', { path, refName, expectedOid });
+  },
   async fetch(path: string, remote: string, tags: boolean, prune: boolean): Promise<OpOutcome> {
     if (!isTauri()) {
       await delay(400);
@@ -782,9 +801,9 @@ export const ipc = {
   async pull(path: string, remote: string, mode?: 'merge' | 'rebase', noVerify = false): Promise<OpOutcome> {
     if (!isTauri()) {
       await delay(400);
-      if (!demoPostHooks()) return { status: 'ok', message: 'Already up to date (demo)' };
+      if (!demoPostHooks()) return { status: 'ok', message: '已是最新（演示）' };
       await demoRunPostHook(path, 'post-merge', noVerify);
-      return { status: 'fast_forward', message: `Fast-forwarded main to ${remote}/main (demo)` };
+      return { status: 'fast_forward', message: `已将 main 快进到 ${remote}/main（演示）` };
     }
     return invoke('remote_pull', { path, remote, mode: mode ?? null, noVerify });
   },
@@ -798,7 +817,7 @@ export const ipc = {
     noVerify = false,
   ): Promise<OpOutcome> {
     if (!isTauri()) {
-      return demoPushOutcome(`Pushed ${branch ?? 'the current branch'} to ${remote}${force ? ' (forced)' : ''} (demo)`, noVerify, !force);
+      return demoPushOutcome(`已将 ${branch ?? '当前分支'} 推送到 ${remote}${force ? '（强制）' : ''}（演示）`, noVerify, !force);
     }
     return invoke('remote_push', { path, remote, branch: branch ?? null, force, withTags, setUpstream, noVerify });
   },
@@ -807,8 +826,12 @@ export const ipc = {
     return invoke('remote_pull_branch', { path, branch });
   },
   async pushTag(path: string, remote: string, tag: string, noVerify = false): Promise<OpOutcome> {
-    if (!isTauri()) return demoPushOutcome(`Pushed tag ${tag} (demo)`, noVerify, false);
+    if (!isTauri()) return demoPushOutcome(`已推送标签 ${tag}（演示）`, noVerify, false);
     return invoke('remote_push_tag', { path, remote, tag, noVerify });
+  },
+  async deleteRemoteTag(path: string, remote: string, tag: string): Promise<OpOutcome> {
+    if (!isTauri()) return { status: 'ok', message: `Deleted ${tag} from ${remote} (demo)` };
+    return invoke('remote_delete_tag', { path, remote, tag });
   },
 
   async stashes(path: string): Promise<StashInfo[]> {
@@ -852,6 +875,10 @@ export const ipc = {
   async tagCreate(path: string, name: string, target: string | null, message: string | null): Promise<void> {
     if (!isTauri()) return;
     return invoke('tag_create', { path, name, target, message });
+  },
+  async tagDeleteSources(path: string, name: string, oid: string): Promise<OpOutcome> {
+    if (!isTauri()) return { status: 'ok', message: `已删除标签 ${name}` };
+    return invoke('tag_delete_sources', { path, name, oid });
   },
   async tagDelete(path: string, name: string): Promise<void> {
     if (!isTauri()) return;
@@ -954,7 +981,7 @@ export const ipc = {
     });
   },
   async stagedPatch(path: string): Promise<string> {
-    if (!isTauri()) return '--- demo staged patch ---';
+    if (!isTauri()) return '--- 演示暂存补丁 ---';
     return invoke('staged_patch', { path });
   },
 
@@ -1201,7 +1228,7 @@ export async function appVersion(): Promise<string> {
 
 export async function pickDirectory(title: string): Promise<string | null> {
   if (!isTauri()) {
-    return window.prompt(`${title} — enter a path (demo mode)`) || null;
+    return window.prompt(`${title} — 输入路径（演示模式）`) || null;
   }
   const { open } = await import('@tauri-apps/plugin-dialog');
   const result = await open({ directory: true, multiple: false, title });
@@ -1210,7 +1237,7 @@ export async function pickDirectory(title: string): Promise<string | null> {
 
 export async function pickFile(title: string, defaultPath?: string): Promise<string | null> {
   if (!isTauri()) {
-    return window.prompt(`${title} — enter a path (demo mode)`) || null;
+    return window.prompt(`${title} — 输入路径（演示模式）`) || null;
   }
   const { open } = await import('@tauri-apps/plugin-dialog');
   const result = await open({ directory: false, multiple: false, title, defaultPath });

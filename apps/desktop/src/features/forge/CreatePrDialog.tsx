@@ -124,13 +124,13 @@ export function CreatePrDialog() {
     try {
       await ensureRepoProfile(repo.path);
       const outcome = await ipc.push(repo.path, sourceName, false, false, true, head.name, noVerify);
-      toastOutcome(outcome, `Pushed ${head.name} to ${sourceName}`);
+      toastOutcome(outcome, `已将 ${head.name} 推送至 ${sourceName}`);
       await useRepo.getState().refresh();
     } catch (err) {
       if (isHookFailure(err)) {
         reportHookFailure({ repoPath: repo.path, operation: 'push', error: err, retry: () => void pushBranch(true) });
       } else {
-        setError(`Could not push ${head.name}: ${(err as { message?: string }).message ?? err}`);
+        setError(`无法推送 ${head.name}：${(err as { message?: string }).message ?? err}`);
       }
     } finally {
       setPushing(false);
@@ -257,7 +257,7 @@ export function CreatePrDialog() {
     } catch (err) {
       if (run !== aiRun.current) return;
       setGenerating(false);
-      toast.error(`Could not generate a description: ${(err as { message?: string }).message ?? err}`);
+      toast.error(`无法生成描述：${(err as { message?: string }).message ?? err}`);
     }
   };
 
@@ -284,8 +284,8 @@ export function CreatePrDialog() {
         ...(crossRepo && remote ? { sourceRepo: { owner: remote.owner, repo: remote.repo } } : {}),
       });
       closeDialog();
-      toast.success(`${provider.label} ${noun} #${pr.number} created`, {
-        action: { label: 'Open', onClick: () => void openExternal(pr.url) },
+      toast.success(`${provider.label} ${noun} #${pr.number} 已创建`, {
+        action: { label: '打开', onClick: () => void openExternal(pr.url) },
       });
       void useForge.getState().load(true);
     } catch (err) {
@@ -302,18 +302,18 @@ export function CreatePrDialog() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitPullRequest className="size-4 shrink-0 text-primary" />
-            Create {noun}
+            创建{noun}
           </DialogTitle>
           <DialogDescription>
             {crossRepo && remote && targetRemote
-              ? `Opens a ${noun} from ${remote.owner}/${remote.repo} into ${targetRemote.owner}/${targetRemote.repo} on ${provider.label}.`
-              : `Opens a ${noun} on ${provider.label} for the current branch.`}
+              ? `在 ${provider.label} 上创建${noun}，将 ${remote.owner}/${remote.repo} 的更改提交到 ${targetRemote.owner}/${targetRemote.repo}。`
+              : `在 ${provider.label} 上为当前分支创建${noun}。`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           {targets.length > 1 && (
             <div className="flex items-center gap-2">
-              <span className="w-28 shrink-0 text-xs text-muted">Into repository</span>
+              <span className="w-28 shrink-0 text-xs text-muted">目标仓库</span>
               <Select
                 value={activeTargetName}
                 onValueChange={(value) => {
@@ -321,7 +321,7 @@ export function CreatePrDialog() {
                   baseTouched.current = false;
                 }}
               >
-                <SelectTrigger className="h-8 flex-1" aria-label="Target repository">
+                <SelectTrigger className="h-8 flex-1" aria-label="目标仓库">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -350,7 +350,7 @@ export function CreatePrDialog() {
               }}
             >
               <SelectTrigger className="h-8 flex-1">
-                <SelectValue placeholder="Target branch" />
+                <SelectValue placeholder="目标分支" />
               </SelectTrigger>
               <SelectContent>
                 {baseOptions.map((name) => (
@@ -363,7 +363,7 @@ export function CreatePrDialog() {
           </div>
           <Input
             autoFocus
-            placeholder="Title"
+            placeholder="标题"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -372,7 +372,7 @@ export function CreatePrDialog() {
           />
           <div className="relative">
             <Textarea
-              placeholder="Description (optional)"
+              placeholder="说明（可选）"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               onKeyDown={(e) => {
@@ -381,12 +381,12 @@ export function CreatePrDialog() {
               className="min-h-32 pr-9 font-mono text-xs"
             />
             {aiConfigured() && (
-              <Hint label={generating ? 'Stop generating' : 'Generate a description with AI'}>
+              <Hint label={generating ? '停止生成' : '用 AI 生成说明'}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   className="absolute right-1.5 top-1.5"
-                  aria-label={generating ? 'Stop generating' : 'Generate description with AI'}
+                  aria-label={generating ? '停止生成' : '用 AI 生成说明'}
                   onClick={() => void generate()}
                 >
                   {generating ? <Square className="size-3.5" /> : <Sparkles className="size-3.5" />}
@@ -396,7 +396,7 @@ export function CreatePrDialog() {
             {generating && (
               <span className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5 rounded bg-surface-overlay/90 px-1.5 py-0.5 text-[11px] text-muted">
                 <Logo size={14} animated="loop" className="logo-draw-loop shrink-0" />
-                Writing…
+                撰写中…
               </span>
             )}
           </div>
@@ -406,25 +406,25 @@ export function CreatePrDialog() {
                 <Button variant="secondary" size="sm" className="shrink-0">
                   <Users className="size-3.5" />
                   {reviewers.length > 0
-                    ? `${reviewers.length} reviewer${reviewers.length === 1 ? '' : 's'}`
-                    : 'Add reviewers'}
+                    ? `${reviewers.length} 位审查人`
+                    : '添加审查人'}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="max-h-64 w-72 overflow-y-auto">
                 {candidatesLoading && (
                   <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-faint">
                     <Logo size={14} animated="loop" className="logo-draw-loop shrink-0" />
-                    Loading members…
+                    正在加载成员…
                   </div>
                 )}
                 {accountLookupFailed && (
                   <div className="px-2 py-1.5 text-xs text-faint">
-                    Could not identify your account — add reviewers on {provider.label} instead.
+                    无法识别你的账户——请改为在 {provider.label} 上添加审查人。
                   </div>
                 )}
                 {!candidatesLoading && !accountLookupFailed && visibleCandidates.length === 0 && (
                   <div className="px-2 py-1.5 text-xs text-faint">
-                    No members found — reviewers can still be added on {provider.label}.
+                    未找到成员——仍可在 {provider.label} 上添加审查人。
                   </div>
                 )}
                 {!accountLookupFailed && visibleCandidates.map((user) => (
@@ -455,22 +455,22 @@ export function CreatePrDialog() {
                     .filter((user) => reviewers.includes(user.id))
                     .map((user) => user.name)
                     .join(', ')
-                : 'Optional'}
+                : '可选'}
             </span>
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-xs text-muted">
             <Checkbox checked={draft} onCheckedChange={(v) => setDraft(v === true)} />
-            Create as draft
+            以草稿创建
           </label>
           {baseOptions.length === 0 && (
             <DialogNote tone="info">
-              No branches found on {activeTargetName} — fetch it first so the target branch list can fill in.
+              {activeTargetName} 上没有找到分支——请先获取该远端，再选择目标分支。
             </DialogNote>
           )}
           {notPushed && (
             <DialogNote tone="attention">
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>This branch has not been pushed yet, so {provider.label} cannot see it. Your title and description stay put.</span>
+                <span>该分支尚未推送，因此 {provider.label} 无法看到它。输入的标题与说明将保留。</span>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -479,29 +479,28 @@ export function CreatePrDialog() {
                   onClick={() => void pushBranch()}
                 >
                   {pushing && <Spinner className="size-3" />}
-                  Push {head?.name ?? 'branch'} to {sourceName}
+                  推送 {head?.name ?? '分支'} 至 {sourceName}
                 </Button>
               </span>
             </DialogNote>
           )}
           {!notPushed && unpushed > 0 && (
             <DialogNote tone="attention">
-              {unpushed} commit{unpushed === 1 ? '' : 's'} on this branch {unpushed === 1 ? 'is' : 'are'} not
-              pushed yet and will not be part of the {noun}.
+              {unpushed} 个提交尚未推送，不会包含在此{noun}中。
             </DialogNote>
           )}
           {error && <p className="text-xs text-danger [overflow-wrap:anywhere]">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="secondary" onClick={closeDialog}>
-            Cancel
+            取消
           </Button>
           <Button
             disabled={!title.trim() || !base || !source || notPushed || submitting}
             onClick={() => void submit()}
           >
             {submitting && <Spinner className="size-3.5" />}
-            Create {noun}
+            创建{noun}
           </Button>
         </DialogFooter>
       </DialogContent>

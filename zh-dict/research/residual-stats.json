@@ -1,0 +1,54 @@
+{
+ "per_scope_verdict": {
+  "core": {
+   "skip": 228,
+   "translate": 21,
+   "verify": 1
+  },
+  "docs": {
+   "translate": 1
+  },
+  "e2e": {
+   "skip": 132,
+   "translate": 18,
+   "verify": 3
+  },
+  "meta": {
+   "skip": 191,
+   "verify": 9
+  },
+  "rust": {
+   "skip": 555,
+   "translate": 106,
+   "verify": 1
+  },
+  "test": {
+   "skip": 507,
+   "translate": 69,
+   "verify": 3
+  },
+  "ui": {
+   "skip": 1233,
+   "translate": 55,
+   "verify": 8
+  },
+  "website": {
+   "skip": 407,
+   "translate": 32,
+   "verify": 14
+  }
+ },
+ "translate_count": 302,
+ "verify_count": 39,
+ "skip_count": 3253,
+ "batch_workload": {
+  "batch1.tsv": 57.6,
+  "batch2.tsv": 37.5,
+  "batch3.tsv": 224.9
+ },
+ "batch_rows": {
+  "batch1.tsv": 55,
+  "batch2.tsv": 33,
+  "batch3.tsv": 214
+ }
+}

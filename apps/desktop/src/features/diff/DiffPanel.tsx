@@ -2,7 +2,7 @@ import { toastActionError } from '../../components/actionError';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, Copy, FileText, History, MapPin, Minus, Plus, SearchCheck, Space, Sparkles, TextSelect, Trash2, UserRoundSearch, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, FileText, History, MapPin, Minus, Plus, SearchCheck, Space, Sparkles, TextSelect, Trash2, UserRoundSearch } from 'lucide-react';
 import type { CommitFileInfo, FileDiff } from '@angkorgit/core';
 import { aiCapabilities, hasCommittedHistory, hasReviewableText, hashText, locateDiffLine, patchTextOf, PROJECT_REVIEW_FILE } from '@angkorgit/core';
 import {
@@ -62,8 +62,8 @@ function useCompactHeader(ref: React.RefObject<HTMLElement>): boolean {
 }
 
 const FILE_AI_TITLES: Record<FileAiKind, string> = {
-  explain: 'AI explanation',
-  review: 'AI review',
+  explain: 'AI 解释',
+  review: 'AI 审查',
 };
 
 function fileAiIcon(kind: FileAiKind, className: string) {
@@ -344,7 +344,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
 
   const runFileAi = async (kind: FileAiKind) => {
     if (!aiConfigured()) {
-      toast.info('Configure an AI provider in Settings first');
+      toast.info('请先在设置中配置 AI 提供方');
       return;
     }
     const key = aiKey;
@@ -355,7 +355,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
       const source = !fullFileDiff && !ignoreWhitespace && diff ? diff : await fetchDiff(undefined, false);
       if (!stillRunning()) return;
       if (!hasReviewableText(source)) {
-        toast.info('This file has no text changes to send');
+        toast.info('此文件没有可发送的文本更改');
         return;
       }
       const patch = patchTextOf(source);
@@ -377,7 +377,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
       if (kind === 'review') {
         const projectInstructions = await ipc.readFile(path, PROJECT_REVIEW_FILE).catch((error) => {
           if (stillRunning() && (error as { code?: string } | null)?.code !== 'not_found') {
-            toast.warning(`Could not read ${PROJECT_REVIEW_FILE} — reviewing without project conventions`);
+            toast.warning(`无法读取 ${PROJECT_REVIEW_FILE}——不按项目约定审查`);
           }
           return '';
         });
@@ -391,18 +391,18 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
       }
       if (!stillRunning()) return;
       if (!text) {
-        toast.error('The AI provider returned an empty answer — try again or check the model in Settings');
+        toast.error('AI 提供方返回了空回答——请重试或检查设置中的模型');
         return;
       }
       const current = diffRef.current;
       if (!fullFileDiff && hasReviewableText(current) && hashText(patchTextOf(current)) !== hashText(patch)) {
-        toast.info(`${file} changed while the AI was working — run it again`);
+        toast.info(`${file} 在 AI 工作期间发生了变化——请重新运行`);
         return;
       }
       useAiWork.getState().setFileAi(key, { kind, patchHash: hashText(patch), text });
     } catch (error) {
       if (stillRunning()) {
-        toast.error(`AI request failed: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+        toast.error(`AI 请求失败：${(error as { message?: string } | null)?.message ?? String(error)}`);
       }
     } finally {
       useAiWork.getState().endFileAi(key, run);
@@ -416,7 +416,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
     if (!diff || !el) return;
     const hit = locateDiffLine(diff, snippet);
     if (!hit) {
-      toast.info('That line is not part of this diff');
+      toast.info('该行不属于此差异');
       return;
     }
     setLocated(new Map([[hit.line, [{ start: hit.start, end: hit.end, current: true }]]]));
@@ -437,7 +437,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
       await op();
       await refreshStatus();
     } catch (error) {
-      toastActionError(`${label} failed`, error);
+      toastActionError(`${label} 失败`, error);
     }
   };
 
@@ -448,7 +448,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      aria-label={`Diff for ${target.path}`}
+      aria-label={`文件差异：${target.path}`}
     >
       <div
         ref={headerRef}
@@ -458,12 +458,12 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
         <Hint
           label={
             <span className="flex items-center gap-1">
-              Back to graph <Kbd>Esc</Kbd>
+              返回提交图 <Kbd>Esc</Kbd>
             </span>
           }
         >
-          <Button variant="ghost" size="icon-sm" aria-label="Close diff" onClick={closeCenterDiff}>
-            <X className="size-4" />
+          <Button variant="ghost" size="icon-sm" aria-label="关闭 diff" onClick={closeCenterDiff}>
+            <ArrowLeft className="size-4" />
           </Button>
         </Hint>
         <span className="flex min-w-0 flex-1 font-mono text-xs" title={target.path}>
@@ -480,7 +480,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
           </Badge>
         )}
         {target.unchanged ? (
-          <Badge tone="neutral">unchanged</Badge>
+          <Badge tone="neutral">未更改</Badge>
         ) : (
           !target.oid && (
             <Badge tone={target.staged ? 'success' : 'info'}>{target.staged ? 'staged' : 'unstaged'}</Badge>
@@ -499,44 +499,44 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
           wrapDisabled={!!textDiff && wrapUnavailable(textDiff)}
           notes={
             <>
-              {ignoreWhitespace && <MenuNote>Staging is off: these hunks are not the patch git would apply.</MenuNote>}
+              {ignoreWhitespace && <MenuNote>暂存已停用：当前显示的块不是 Git 会实际应用的补丁。</MenuNote>}
               {textDiff && wrapUnavailable(textDiff) && (
-                <MenuNote>Wrapping stays off for large files so scrolling keeps up.</MenuNote>
+                <MenuNote>大文件下保持关闭换行以保证滚动流畅。</MenuNote>
               )}
             </>
           }
         />
-        <Hint label="File history">
+        <Hint label="文件历史">
           <Button
             variant="ghost"
             size={compact ? 'icon-sm' : 'sm'}
-            aria-label="File history"
+            aria-label="文件历史"
             className={cn(!compact && 'gap-1.5')}
             onClick={() => openFileHistory(target.path)}
           >
             <History className="size-3.5" />
-            {!compact && 'History'}
+            {!compact && '历史'}
           </Button>
         </Hint>
         <Hint
           label={
             !blameable
-              ? 'Nothing to blame yet — this file has no commits'
+              ? '暂无可溯源的提交——此文件还没有提交记录'
               : target.oid
-                ? 'Blame at this commit'
-                : 'Blame'
+                ? '在此提交上溯源'
+                : '溯源'
           }
         >
           <Button
             variant="ghost"
             size={compact ? 'icon-sm' : 'sm'}
-            aria-label="Blame"
+            aria-label="溯源"
             className={cn(!compact && 'gap-1.5')}
             disabled={!blameable}
             onClick={() => openBlame(target.path, target.oid ?? null)}
           >
             <UserRoundSearch className="size-3.5" />
-            {!compact && 'Blame'}
+            {!compact && '溯源'}
           </Button>
         </Hint>
         <DropdownMenu>
@@ -544,18 +544,18 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
             label={
               aiBusyKind
                 ? aiBusyKind === 'review'
-                  ? 'Reviewing with AI…'
-                  : 'Explaining with AI…'
+                  ? '正在用 AI 审查…'
+                  : '正在用 AI 解释…'
                 : aiAvailable
-                  ? 'Explain or review with AI'
-                  : 'No text changes to explain or review'
+                  ? '用 AI 解释或审查'
+                  : '没有可解释或审查的文本更改'
             }
           >
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="AI actions"
+                aria-label="AI 操作"
                 disabled={!aiAvailable || !!aiBusyKind}
                 className={cn(aiResult && !aiBusyKind && 'text-primary')}
               >
@@ -569,10 +569,10 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
           </Hint>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => void runFileAi('explain')}>
-              <Sparkles /> Explain changes
+              <Sparkles /> 解释更改
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void runFileAi('review')}>
-              <SearchCheck /> Review changes
+              <SearchCheck /> 审查更改
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -583,14 +583,14 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
             <Hint
               label={
                 <span className="flex items-center gap-1">
-                  Previous file <Kbd>[</Kbd>
+                  上一个文件 <Kbd>[</Kbd>
                 </span>
               }
             >
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Previous file"
+                aria-label="上一个文件"
                 disabled={fileIndex <= 0}
                 onClick={() => goFile(-1)}
               >
@@ -603,14 +603,14 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
             <Hint
               label={
                 <span className="flex items-center gap-1">
-                  Next file <Kbd>]</Kbd>
+                  下一个文件 <Kbd>]</Kbd>
                 </span>
               }
             >
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Next file"
+                aria-label="下一个文件"
                 disabled={fileIndex >= siblings.length - 1}
                 onClick={() => goFile(1)}
               >
@@ -623,25 +623,25 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
           <>
             <Separator orientation="vertical" className="mx-1 h-4" />
             {target.staged ? (
-              <Hint label="Unstage file">
+              <Hint label="取消暂存文件">
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label="Unstage file"
+                  aria-label="取消暂存文件"
                   onClick={() => void runStage(() => ipc.unstageFile(path, target.path), 'Unstage')}
                 >
-                  <Minus className="size-3" /> {!compact && 'Unstage file'}
+                  <Minus className="size-3" /> {!compact && '取消暂存文件'}
                 </Button>
               </Hint>
             ) : (
-              <Hint label="Stage file">
+              <Hint label="暂存文件">
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label="Stage file"
+                  aria-label="暂存文件"
                   onClick={() => void runStage(() => ipc.stageFile(path, target.path), 'Stage')}
                 >
-                  <Plus className="size-3" /> {!compact && 'Stage file'}
+                  <Plus className="size-3" /> {!compact && '暂存文件'}
                 </Button>
               </Hint>
             )}
@@ -674,22 +674,22 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
           ) : loadError ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
               <p className="max-w-md text-center text-sm text-danger [overflow-wrap:anywhere]">
-                Could not load the diff: {loadError}
+                无法加载 diff：{loadError}
               </p>
               <Button variant="ghost" size="sm" onClick={() => setReloadToken((t) => t + 1)}>
-                Retry
+                重试
               </Button>
             </div>
           ) : emptyFile ? (
-            <PaneEmpty icon={<FileText />} title="This file is empty" description="There is nothing to compare." />
+            <PaneEmpty icon={<FileText />} title="此文件为空" description="没有可比较的内容。" />
           ) : whitespaceOnly ? (
             <PaneEmpty
               icon={<Space />}
-              title="Only whitespace changes found"
+              title="仅发现空白字符更改"
               description={
                 isWorkingCopy && target.staged
-                  ? 'These whitespace changes are staged and will be committed. Turn off Ignore whitespace to unstage them.'
-                  : 'Line and hunk stage are off while whitespace is hidden.'
+                  ? '这些空白字符更改已暂存，将会被提交。关闭“忽略空白字符”可取消暂存。'
+                  : '隐藏空白字符时，代码块与单行暂存已停用。'
               }
             />
           ) : diff ? (
@@ -722,17 +722,17 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
                             target.staged
                               ? ipc.unstageHunk(path, target.path, hunkIndex)
                               : ipc.stageHunk(path, target.path, hunkIndex),
-                          'Hunk operation',
+                          '代码块操作',
                         )
                       }
                     >
                       {target.staged ? (
                         <>
-                          <Minus className="size-3" /> Unstage hunk
+                          <Minus className="size-3" /> 取消暂存代码块
                         </>
                       ) : (
                         <>
-                          <Plus className="size-3" /> Stage hunk
+                          <Plus className="size-3" /> 暂存代码块
                         </>
                       )}
                     </Button>
@@ -743,8 +743,8 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
           ) : (
             <PaneEmpty
               icon={<FileText />}
-              title="No diff to show"
-              description="The change may already be staged or resolved."
+              title="没有可显示的 diff"
+              description="该更改可能已被暂存或解决。"
             />
           )}
         </div>
@@ -774,11 +774,11 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
                               ? lineMenu.info.line.newLineNo
                               : lineMenu.info.line.oldLineNo) ?? 0,
                           ),
-                        'Unstage line',
+                        '取消暂存行',
                       )
                     }
                   >
-                    <Minus /> Unstage this line
+                    <Minus /> 取消暂存此行
                   </DropdownMenuItem>
                 ) : (
                   <>
@@ -794,21 +794,21 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
                                 ? lineMenu.info.line.newLineNo
                                 : lineMenu.info.line.oldLineNo) ?? 0,
                             ),
-                          'Stage line',
+                          '暂存行',
                         )
                       }
                     >
-                      <Plus /> Stage this line
+                      <Plus /> 暂存此行
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       destructive
                       onClick={() => {
                         const info = lineMenu.info;
                         void confirmDialog({
-                          title: 'Discard this line?',
+                          title: '丢弃此行？',
                           description:
-                            'The change on this line will be reverted in your working tree (modified lines are restored to their original text). This cannot be undone.',
-                          confirmLabel: 'Discard line',
+                            '此行的更改将在工作区中被还原（修改过的行将恢复到原始文本），此操作无法撤销。',
+                          confirmLabel: '丢弃行',
                           destructive: true,
                         }).then((ok) => {
                           if (ok)
@@ -820,12 +820,12 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
                                   info.line.kind,
                                   (info.line.kind === 'addition' ? info.line.newLineNo : info.line.oldLineNo) ?? 0,
                                 ),
-                              'Discard line',
+                              '丢弃行',
                             );
                         });
                       }}
                     >
-                      <Trash2 /> Discard this line…
+                      <Trash2 /> 丢弃此行…
                     </DropdownMenuItem>
                   </>
                 )}
@@ -836,29 +836,29 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
               <DropdownMenuItem
                 onClick={() => {
                   void navigator.clipboard.writeText(lineMenu.selection);
-                  toast.success('Copied');
+                  toast.success('已复制');
                 }}
               >
-                <Copy /> Copy
+                <Copy /> 复制
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(lineMenu.info.line.content);
-                toast.success('Line copied');
+                toast.success('行已复制');
               }}
             >
-              <Copy /> Copy line
+              <Copy /> 复制行
             </DropdownMenuItem>
             {lineMenu.location && (
               <DropdownMenuItem
                 data-copy-location={lineMenu.location}
                 onClick={() => {
                   void navigator.clipboard.writeText(lineMenu.location ?? '');
-                  toast.success('Path and line copied', { description: lineMenu.location });
+                  toast.success('路径和行号已复制', { description: lineMenu.location });
                 }}
               >
-                <MapPin /> Copy path and line
+                <MapPin /> 复制路径和行号
                 <span className="ml-auto max-w-48 truncate pl-6 font-mono text-[11px] text-faint">
                   {basename(lineMenu.location)}
                 </span>
@@ -867,7 +867,7 @@ export function DiffPanel({ target }: { target: CenterDiffTarget }) {
             <DropdownMenuItem
               onClick={() => selectSide(lineMenu.info.side ?? 'new')}
             >
-              <TextSelect /> Select all
+              <TextSelect /> 全选
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -36,8 +36,8 @@ export function GroupUpdateDialog({ progress, onClose, onCancel }: {
   for (const result of results) counts[classify(result)]++;
   const hookWarnings = results.reduce((sum, result) => sum + (result.hookWarnings?.length ?? 0), 0);
   const labels: Record<GroupResultKind, string> = {
-    updated: 'Updated', unchanged: pull ? 'Up to date' : 'Unchanged', skipped: 'Skipped',
-    failed: 'Failed', partial: 'Partial', cancelled: 'Cancelled',
+    updated: '已更新', unchanged: pull ? '已是最新' : '无更改', skipped: '已跳过',
+    failed: '失败', partial: '部分成功', cancelled: '已取消',
   };
   const tones: Record<GroupResultKind, 'success' | 'danger' | 'primary' | 'neutral'> = {
     updated: 'success', unchanged: 'neutral', skipped: 'neutral',
@@ -51,15 +51,15 @@ export function GroupUpdateDialog({ progress, onClose, onCancel }: {
         onInteractOutside={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{pull ? `Pull all${skipHooks ? ' without hooks' : ''} (fast-forward only)` : 'Fetch all'} — {name}</DialogTitle>
+          <DialogTitle>{pull ? `全部拉取${skipHooks ? '（不运行钩子）' : ''}（仅限快进）` : '全部获取'} — {name}</DialogTitle>
           <DialogDescription>
-            {pull ? 'Fast-forwards the checked-out branch from its upstream, preserving unrelated local changes.' : 'Fetches every configured remote in the group.'}
-            {pull && skipHooks && ' The post-merge hooks do not run.'}
+            {pull ? '从上游快进当前检出的分支，同时保留无关的本地更改。' : '获取分组中每个仓库的全部已配置远端。'}
+            {pull && skipHooks && ' 不运行 post-merge 钩子。'}
           </DialogDescription>
         </DialogHeader>
         <div className="mb-3 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs" role="status" aria-live="polite">
           {running && <Spinner className="size-4 shrink-0" />}
-          <span className="shrink-0">{cancelling ? 'Cancelling…' : running ? `${results.length} of ${total} repositories complete` : `${total} repositories complete`} · {counts.updated} updated · {counts.unchanged} {pull ? 'up to date' : 'unchanged'} · {counts.skipped} skipped · {counts.failed} failed{counts.partial > 0 && ` · ${counts.partial} partial`}{counts.cancelled > 0 && ` · ${counts.cancelled} cancelled`}{hookWarnings > 0 && ` · ${hookWarnings} hook warning${hookWarnings === 1 ? '' : 's'}`}</span>
+          <span className="shrink-0">{cancelling ? '正在取消…' : running ? `${results.length} / ${total} 个仓库已完成` : `${total} 个仓库已完成`} · {counts.updated} 个已更新 · {counts.unchanged} {pull ? '已是最新' : '无更改'} · {counts.skipped} 个已跳过 · {counts.failed} 个失败{counts.partial > 0 && ` · ${counts.partial} 个部分成功`}{counts.cancelled > 0 && ` · ${counts.cancelled} 个已取消`}{hookWarnings > 0 && ` · ${hookWarnings} 个钩子警告`}</span>
         </div>
         <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1" data-group-update-results>
           {results.map((result) => (
@@ -72,22 +72,22 @@ export function GroupUpdateDialog({ progress, onClose, onCancel }: {
               <p className="mt-1 break-words">{result.message}</p>
               {result.changes.map((change) => (
                 <p key={change.name} className="mt-1 break-all font-mono text-xs text-muted">
-                  {change.name.replace(/^refs\/(remotes|heads|tags)\//, '')}: {change.oldOid?.slice(0, 7) ?? 'new'} → {change.newOid?.slice(0, 7) ?? 'deleted'}
-                  {change.commits !== null && ` (${change.commits} commit${change.commits === 1 ? '' : 's'})`}
+                  {change.name.replace(/^refs\/(remotes|heads|tags)\//, '')}: {change.oldOid?.slice(0, 7) ?? '新'} → {change.newOid?.slice(0, 7) ?? '已删除'}
+                  {change.commits !== null && `（${change.commits} 个提交）`}
                 </p>
               ))}
-              {!pull && result.status === 'ok' && result.changes.length === 0 && <p className="text-xs text-muted">No refs moved.</p>}
+              {!pull && result.status === 'ok' && result.changes.length === 0 && <p className="text-xs text-muted">没有引用发生变化。</p>}
               {result.hookWarnings?.map((warning) => (
                 <div key={`${warning.hook}:${warning.timedOut}:${warning.status}`} className="mt-1.5 rounded-md bg-surface-raised px-2.5 py-1.5 text-xs" data-group-hook-warning={warning.hook}>
                   <p className="flex items-start gap-1.5">
                     <AlertTriangle className="mt-px size-3.5 shrink-0 text-primary" aria-hidden />
                     <span className="break-words">
-                      {warning.message} {warning.status === null ? 'The pull stands.' : 'Git ignores its exit code, so the pull stands.'}
+                      {warning.message} {warning.status === null ? '拉取仍然完成。' : 'Git 忽略其退出码，拉取仍然完成。'}
                     </span>
                   </p>
                   {warning.output && (
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-muted">Hook output</summary>
+                      <summary className="cursor-pointer text-muted">钩子输出</summary>
                       <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed [overflow-wrap:anywhere]" data-hook-output>
                         {cleanCliOutput(warning.output)}
                       </pre>
@@ -99,8 +99,8 @@ export function GroupUpdateDialog({ progress, onClose, onCancel }: {
           ))}
         </div>
         <DialogFooter>
-          {running && <Button variant="ghost" disabled={cancelling} onClick={onCancel}>Cancel run</Button>}
-          <Button disabled={running} onClick={onClose}>Done</Button>
+          {running && <Button variant="ghost" disabled={cancelling} onClick={onCancel}>取消本次运行</Button>}
+          <Button disabled={running} onClick={onClose}>完成</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

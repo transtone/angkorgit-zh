@@ -45,7 +45,6 @@ import {
   closeRepoGroup,
   deleteRepoGroup,
   openRepoGroup,
-  plural,
   repoGroupColor,
 } from '@/features/repository/groups';
 import { GroupDot, RepoGroupSubmenu } from '@/features/repository/RepoGroupMenu';
@@ -109,8 +108,8 @@ export function RepoTabs() {
         const names = gone.map((path) => path.split(/[\\/]/).filter(Boolean).pop() ?? path);
         toast.info(
           gone.length === 1
-            ? `Closed the ${names[0]} tab: its folder no longer exists`
-            : `Closed ${gone.length} tabs whose folders no longer exist`,
+            ? `已关闭 ${names[0]} 标签页：其文件夹已不存在`
+            : `已关闭 ${gone.length} 个文件夹已不存在的标签页`,
           { description: gone.join('\n') },
         );
       })
@@ -180,7 +179,7 @@ export function RepoTabs() {
   const tabTitle = (path: string) => {
     const groupId = groupIdOf(path);
     const group = groupId ? groups.find((g) => g.id === groupId) : undefined;
-    return `${path}${group ? ` · ${group.name}` : ''}${worktreeTabs.includes(path) ? ' (worktree)' : ''}`;
+    return `${path}${group ? ` · ${group.name}` : ''}${worktreeTabs.includes(path) ? '（工作树）' : ''}`;
   };
   const groupPaths = (group: RepoGroup) => {
     const known = groupRepos(recents, groups, groupOf, worktreeMains)
@@ -272,7 +271,7 @@ export function RepoTabs() {
         {worktreeTabs.includes(path) && (
           <FolderTree
             className={cn('size-3 shrink-0', active ? 'text-primary' : 'text-faint')}
-            aria-label="Worktree"
+            aria-label="工作树"
           />
         )}
         <span
@@ -311,7 +310,7 @@ export function RepoTabs() {
         )}
         <button
           type="button"
-          aria-label={`Close ${label(path)}`}
+          aria-label={`关闭 ${label(path)}`}
           className={cn(
             'shrink-0 rounded-sm p-0.5 hover:bg-surface-overlay hover:text-foreground',
             active ? 'text-muted' : 'text-transparent group-hover:text-muted',
@@ -395,8 +394,8 @@ export function RepoTabs() {
                 type="button"
                 data-tab-group={group.id}
                 aria-expanded={!collapsed}
-                aria-label={`${group.name}, ${plural(cluster.tabs.length, 'tab')}`}
-                title={`${group.name} · ${plural(cluster.tabs.length, 'tab')} · click to ${collapsed ? 'expand' : 'collapse'}`}
+                aria-label={`${group.name}，${cluster.tabs.length} 个标签页`}
+                title={`${group.name} · ${cluster.tabs.length} 个标签页 · 点击${collapsed ? '展开' : '折叠'}`}
                 className={cn(
                   'flex h-8 max-w-36 shrink-0 items-center gap-1.5 rounded-t-md px-2.5 text-[11px] font-semibold leading-none transition-opacity hover:opacity-75',
                   dropZone === zone && 'ring-1 ring-inset ring-primary/70',
@@ -440,23 +439,23 @@ export function RepoTabs() {
           <DropdownMenuContent align="start" side="bottom">
             <DropdownMenuLabel className="max-w-72 truncate font-mono">{tabMenu.path}</DropdownMenuLabel>
             <DropdownMenuItem onClick={() => useUi.getState().openDialog('repoShortcut', { repoPath: tabMenu.path })}>
-              <Keyboard /> {shortcuts[tabMenu.path] ? 'Change keyboard shortcut…' : 'Keyboard shortcut…'}
+              <Keyboard /> {shortcuts[tabMenu.path] ? '更改键盘快捷键…' : '键盘快捷键…'}
             </DropdownMenuItem>
             <RepoGroupSubmenu path={tabMenu.path} />
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(tabMenu.path);
-                toast.success('Path copied');
+                toast.success('路径已复制');
               }}
             >
-              <Copy /> Copy path
+              <Copy /> 复制路径
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => close(tabMenu.path)}>
-              <X /> Close tab
+              <X /> 关闭标签页
             </DropdownMenuItem>
             <DropdownMenuItem disabled={tabs.length < 2} onClick={() => closeOthers(tabMenu.path)}>
-              <X /> Close other tabs
+              <X /> 关闭其他标签页
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -479,28 +478,28 @@ export function RepoTabs() {
                   <span className="truncate">{group.name}</span>
                 </DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => toggleTabGroupCollapsed(group.id)}>
-                  {collapsed ? <ChevronsLeftRight /> : <ChevronsRightLeft />} {collapsed ? 'Expand its tabs' : 'Collapse its tabs'}
+                  {collapsed ? <ChevronsLeftRight /> : <ChevronsRightLeft />} {collapsed ? '展开标签页' : '折叠标签页'}
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={groupIds.length < 2} onClick={() => collapseOthers(group.id)}>
-                  <ChevronsRightLeft /> Collapse other groups
+                  <ChevronsRightLeft /> 折叠其他分组
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!anyCollapsed} onClick={expandAll}>
-                  <ChevronsLeftRight /> Expand all groups
+                  <ChevronsLeftRight /> 展开所有分组
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={unopened === 0} onClick={() => void openRepoGroup(group, paths)}>
-                  <FolderOpen /> Open the rest in tabs
+                  <FolderOpen /> 在标签页中打开其余仓库
                   <DropdownMenuShortcut>{unopened}</DropdownMenuShortcut>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => closeRepoGroup(group, paths)}>
-                  <X /> Close its tabs
+                  <X /> 关闭其标签页
                   <DropdownMenuShortcut>{openCount}</DropdownMenuShortcut>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => useUi.getState().openDialog('repoGroup', { groupId: group.id, repoPath: null })}>
-                  <Pencil /> Edit group…
+                  <Pencil /> 编辑分组…
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void deleteRepoGroup(group, paths.length)}>
-                  <Ungroup /> {paths.length > 0 ? 'Ungroup…' : 'Ungroup'}
+                  <Ungroup /> {paths.length > 0 ? '解散分组…' : '解散分组'}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -508,9 +507,9 @@ export function RepoTabs() {
         })()}
       {overflowing && (
         <DropdownMenu>
-          <Hint label="All open tabs">
+          <Hint label="所有已打开标签页">
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="mb-0.5 shrink-0" aria-label="All open tabs" data-tab-overflow>
+              <Button variant="ghost" size="icon-sm" className="mb-0.5 shrink-0" aria-label="所有已打开标签页" data-tab-overflow>
                 <ChevronDown className="size-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -528,7 +527,7 @@ export function RepoTabs() {
                       <span className="truncate">{cluster.group.name}</span>
                     </DropdownMenuLabel>
                   ) : (
-                    groups.length > 0 && <DropdownMenuLabel>Other</DropdownMenuLabel>
+                    groups.length > 0 && <DropdownMenuLabel>其他</DropdownMenuLabel>
                   )}
                   {cluster.tabs.map((path) => {
                     const active = path === repo?.path;
@@ -546,25 +545,25 @@ export function RepoTabs() {
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem disabled={!anyCollapsed} onClick={expandAll}>
-                  <ChevronsLeftRight /> Expand all groups
+                  <ChevronsLeftRight /> 展开所有分组
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={groupIds.every((id) => tabGroupsCollapsed[id])}
                   onClick={() => setTabGroupsCollapsed(Object.fromEntries(groupIds.map((id) => [id, true])))}
                 >
-                  <ChevronsRightLeft /> Collapse all groups
+                  <ChevronsRightLeft /> 折叠所有分组
                 </DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      <Hint label={`Open another repository (${modKey()}T)`}>
+      <Hint label={`打开另一个仓库 (${modKey()}T)`}>
         <Button
           variant="ghost"
           size="icon-sm"
           className="mb-0.5 shrink-0"
-          aria-label="Open another repository"
+          aria-label="打开另一个仓库"
           onClick={addNew}
         >
           <Plus className="size-4" />

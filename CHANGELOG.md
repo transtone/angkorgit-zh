@@ -1,10 +1,84 @@
-# Changelog
+# 更新日志
 
-All notable changes to AngKorGit are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
-[Semantic Versioning](https://semver.org/).
+此处记录 AngKorGit 的重要变更，格式遵循
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本遵循
+[语义化版本](https://semver.org/)。
 
-## [Unreleased]
+## [0.27.9] — 2026-11-12
+
+### 改进
+
+- 标签不再显示本地图标，保留云图标及悬浮来源提示。
+- 整行提交右键菜单打开时保持目标行的 hover 背景，不改变原有单选或多选；分支/标签右键不额外高亮行。引用菜单从第一个或后续引用打开时均保持列表展开，菜单层级高于引用浮层，避免标签遮挡菜单。
+- 引用标记悬停及对应右键菜单打开期间，保持同色系强调：底色透明度由 16% 提至 24%、边框由 45% 提至 65%，文字略增强，过渡 120ms；不反白、不改变字重或尺寸，同组其他标记保持原色。
+- `+N` 仅提示隐藏引用数量，使用默认光标，没有按钮语义、单击、双击或右键操作，不改变行选中；悬停仍可查看完整引用列表。
+- 图表与侧栏所有标签菜单统一按所选标签名和提交删除其对应来源；不按名称跨提交删除，不再由侧栏默认远端决定范围。直接执行，无确认弹窗或成功提示；失败来源保留并报告错误。
+
+## [0.27.8] — 2026-11-12
+
+### 改进
+
+- 修复单元测试对工作区 `node_modules` 目录布局的依赖，干净安装后可正确加载 React 并 mock updater 依赖；滚动与标签页 E2E 明确几何前提并兼容亚像素尺寸。
+- 提交图的引用菜单与整行提交菜单统一标题样式：单行标题使用 `py-1`，比普通菜单项减少 4px 高度，使用加粗等宽文字和对应轨道色，标题下方加分割线；长引用名称保持换行。
+- 本地与各远端的标签按来源独立保存，允许同名标签指向不同提交，不再由自动 fetch 来回覆盖本地标签。
+- 提交图和提交详情按“提交 + 标签名”合并显示：本地使用电脑图标，任意远端使用一个云图标；本地、origin、upstream 同时存在时仍只显示电脑和云两个来源图标，悬停可查看具体来源。
+- origin 与 upstream 的同名标签指向不同提交时，在各自提交上分别显示标签和云图标，不按标签名跨提交去重。
+
+## [0.27.7] — 2026-11-12
+
+### 改进
+
+- 标签使用与分支一致的电脑、云图标标识本地和默认远端状态，悬停提示仅显示是否与远端同步。
+- 标签状态、推送和删除统一使用默认远端：优先当前分支上游，其次 origin，最后第一个远端；远端已有同名标签时禁用推送。
+- 从图表或侧栏删除标签时，同时尝试删除默认远端标签；远端删除失败仍删除本地标签并提示。
+- 标签右键菜单文案简化为“复制标签名”。
+- 悬停分支名称或引用数量按钮时显示同一引用列表，不触发提交行悬停背景。
+
+## [0.27.6] — 2026-11-11
+
+### 改进
+
+- 标签仅在确认与推送目标同步时显示云图标，其他状态不附加图标，具体状态可悬停查看。
+- 标签推送沿用上游行为，图表与侧栏保留单级“推送到远端”；移除额外的远端选择与检查菜单，不再固定远端名称。
+- 悬停引用列表改为透明容器、标签自身不透明，避免内容透叠且不产生标签外的白色矩形底板。
+- 悬停引用列表的标签紧密排列，移除项目之间的空白间隙。
+
+## [0.27.5] — 2026-11-11
+
+### 改进
+
+- 引用右键菜单标题使用来源标签轨道色，增加字重和留白，并在标题下加入分割线；当前分支使用轨道色而非标签白字。
+- 多分支引用浮层使用不透明主题底色，避免下方标签和图线透叠干扰阅读，保留首项对齐和右键菜单衔接。
+
+## [0.27.4] — 2026-11-11
+
+### 改进
+
+- 右侧修改区、暂存区、全部文件及提交详情列表统一为 28px 行高，虚拟列表同步对齐，增加同屏文件数量。
+- 文件列表复选框调整为 13px，折叠箭头为 15px，文件夹及状态图标为 14px，行内操作按钮为 24px；保持文字字号和点击行为不变。
+- 单文件与全部差异视图左侧按钮改用返回箭头，保留原提示及操作行为。
+- 功能清单和维护索引改为分组、分字段记录，分支与标签交互优化统一归档。
+
+## [0.27.3] — 2026-11-10
+
+### 修复
+- 后台检查远端状态时保留已有标签显示，各远端结果独立更新，避免分支标签反复合并、拆开及状态图标闪动。
+- 远端查询失败时保留已确认的过期分支标记，防止误显示为正常分支；标签同步状态显示为未知。
+- 悬停分支标签不再撑宽引用列或挤动 `+N`；更多引用以实底浮层覆盖原标签，首项左上角对齐，无位移动画；打开右键菜单时保持引用列表，避免操作中消失。
+
+### 改进
+- 标签悬停提示精简为标签名与各远端的同步状态，移除图标说明、检查时间和重复名称。
+
+## [0.27.2] — 2026-11-10
+
+### 新增
+- 图表与侧栏显示标签的远端同步状态，区分已同步、仅本地、状态未知和同名标签不一致；状态由后台只读查询更新。
+- 过期远程跟踪分支使用灰色及断云图标标识，右键可删除单条跟踪引用；删除前重新核对远端与本地引用，不影响本地分支或远端仓库。
+
+### 改进
+- 翻译词典统一为 `zh-CN.json`，同一文件保存原文、中文及位置规则，支持上游覆盖后的文案恢复与歧义检查。
+- 提交详情“全部”按钮的提示改为“显示全部变更”。
+- 中文版发布仅由推送版本 tag 触发，并检查 tag 与源码版本一致；CI 和网站工作流改为手动运行。
 
 ## [0.28.0] — 2026-11-15
 
@@ -57,61 +131,39 @@ staged changes safer. Thanks to @ChrisLauinger77, who reported and fixed all thr
 
 ## [0.27.0] — 2026-11-09
 
-The review release. Text is easier to read in every theme, diffs are calmer to review,
-and you can compare any two commits. It also fixes two bugs that cost people work:
-Continue rebase could drop a commit, and AI failed on OpenAI's newer models.
+### 新增
+- 在提交图中选择两次提交进行对比，支持交换起点与终点，并复用文件列表、单文件 Diff 和全部文件视图。
+- Diff 和文件历史的行菜单支持复制 `路径:行号`；点击代码时可包含列号。
+- 搜索支持“仅显示匹配项”，可与作者及分支筛选组合，关闭后恢复完整提交图和原有选择。
 
-### Added
-- **Compare two commits** (#55). Select two commits in the graph and choose Compare
-  these commits to see everything that changed between them, with the same file list,
-  diff panel and all files view as a single commit. A swap button turns the direction
-  around, and it works for commits on different branches too.
-- **Copy the path and line from a diff** (#90). Right-click a line in a diff or in file
-  history and choose Copy path and line to get `path:line`, or `path:line:column`
-  when you clicked on the code itself, ready to paste into Vim, Zed or VS Code.
-- **Show only the commits your search matches.** A search still highlights its
-  matches in the full graph. The new filter button next to the match counter narrows
-  the graph to just those commits, for example every "into staging" merge, with the
-  count beside it. It works with the author search and a branch picked in the
-  sidebar, and turning it off brings the full graph back on the commit you had
-  selected.
+### 改进
+- 横向滚动采用独立合成图层，泳道移出视口时将头像及合并节点固定在图表边缘。
+- 改善全部主题的次要文字对比度，减淡 Diff 行背景；Diff 操作在空间足够时显示文字标签。
+- 保留中文版的 12px 提交摘要、紧凑菜单、Cravatar 头像源、严格快进和项目标签缓存切换。
 
-### Changed
-- **Smoother sideways scrolling in the graph.** Scrolling a wide graph sideways no
-  longer repaints every row, so it keeps up with the trackpad. Avatars and merge
-  dots whose lane is out of view now stay pinned to the left or right edge of the
-  graph column while the lines scroll under them, so every row still shows who made
-  the commit.
-- **Easier to read, in every theme.** Secondary text such as folder names, hashes,
-  dates and hints was too faint to read comfortably, in some themes barely visible.
-  All 16 themes now keep body, secondary and faint text clearly readable, with the
-  biggest change in Nord, One Dark Pro, Tokyo Night and both Ayu themes. Code
-  comments keep each theme's own comment colour, so code looks the same as before.
-- **Calmer diffs for code review.** Changed lines get a lighter green or red, so the
-  code's own colours show through, and the changed words keep their strong highlight.
-  Inline, Split, History and Blame in the diff header now have text labels when
-  there is room, and the file name stays whole while the folder part shortens.
+### 修复
+- 继续变基时重新应用因文件阻挡而暂停的提交，避免跳过提交；错误提示明确指出相关文件和提交。
+- 兼容 OpenAI 新模型的令牌预算和温度参数，对拒绝参数与推理预算耗尽作有限重试。
+- 修复主题明暗切换闪烁及同名仓库标签的父目录提示被挤成单个字母的问题。
+- 修复首次加载或手动刷新时搜索快捷键失效，表格加载期间仍可通过 Ctrl+F 聚焦搜索框。
+- 将新增搜索过滤与提交对比状态纳入每项目快照，保留局部透明加载及请求过期保护。
 
-### Fixed
-- **Continue rebase no longer loses a commit** (#88). When a rebase stopped because
-  a file was in the way rather than on a conflict, Continue reported "Rebase complete"
-  but had skipped the commit it stopped on, and any later commit that built on it.
-  Continue now applies that commit again, the way `git rebase --continue` does, and the
-  stop itself names the file and the commit instead of a libgit2 error code.
-- **AI works with OpenAI's newer models** (#86). Reasoning models rejected the
-  request because it named the answer length `max_tokens` and set a temperature they
-  don't accept, so Test connection said the provider was reachable while every request
-  failed. AngKorGit now sends what OpenAI expects, adjusts when a provider turns a
-  setting down, and gives a model that runs out of room while thinking a second try
-  with more of it.
-- **Switching between dark and light no longer flickers.** Search boxes, buttons and
-  checkboxes used to fade from the old colours for a moment after the rest of the
-  window had already changed. Now everything changes in the same frame, and the
-  hover fades still work as before.
-- **A squeezed tab no longer shows a stray letter.** When two open tabs share a
-  folder name, each shows its parent folder after the name. On a full tab strip that
-  hint could shrink to its last letter, which looked like a typo next to the
-  shortcut. It now keeps a few letters and the ellipsis.
+## [0.26.2] — 2026-11-09
+
+### 修复
+- 项目标签切换先恢复缓存数据，再后台刷新，保留提交选择、筛选和滚动位置。
+- 加载提示限制在提交表格区域，使用透明遮罩，移除工作区白屏及强制等待。
+- 防止快速切换与关闭标签后的旧请求覆盖当前数据；刷新失败保留已有内容并支持重试。
+
+## [0.26.1] — 2026-11-06
+
+### 修复
+- 恢复上游更新覆盖的中文文案，修复合并遗留的快进菜单、推送远端选择及按钮显示问题。
+- 更新检查、版本获取和下载地址统一为 `transtone/angkorgit-zh`。
+- 修复中文版自动发布流程，发布 Windows EXE、MSI、更新签名及 `latest.json`。
+
+### 更新说明
+- 当前 fork 使用独立的更新签名密钥；此前版本需手动安装本版一次，后续版本可通过应用内更新。
 
 ## [0.26.0] — 2026-11-06
 
@@ -210,155 +262,130 @@ extension are highlighted from their shebang.
 
 ## [0.24.0] — 2026-10-16
 
-The tab strip release. A repository group fetches or pulls every repository in it
-with one click, the tabs share a small window the way a browser's do, on macOS they
-sit in the title bar, and the release notes now live inside the app. Fetch all and
-Pull all are ChrisLauinger77's work.
+标签栏版本。分组可以一键获取或拉取组内的全部仓库，标签页像浏览器那样共享窄窗口，
+在 macOS 上进入标题栏，发布说明也搬进了应用内。全部获取与全部拉取来自
+ChrisLauinger77。
 
-### Added
-- **Fetch all and Pull all for a group.** Right-click a group header on the start
-  page to fetch every remote of every repository in the group, or to fast-forward
-  each checked-out branch from its upstream. A live summary lists moved refs with
-  their commit counts, repositories that were already up to date, skips with the
-  reason (detached HEAD, diverged history, an unfinished operation, local changes
-  that conflict with the checkout) and failures, and a partial fetch keeps its
-  successes and errors together. Pull never merges or rebases and preserves
-  unrelated local changes, exactly like the toolbar Pull. Cancel stops the remaining
-  repositories, keeps what already finished and releases the app even while a
-  network read is stalled. Per-remote prune settings override `fetch.prune`.
-  Contributed by ChrisLauinger77. (#69)
-- **What's new inside the app.** A bell in the status bar and a "What's new" link
-  in the welcome footer open the release notes for every version, with the one you
-  are running marked and issue numbers linking to GitHub. The bell carries a dot
-  until you have read the notes for the version you are on.
+### 新增
+- **分组的一键全部获取与全部拉取。** 在欢迎页右键点击分组标题，即可获取组内每个
+  仓库的全部远端，或把每个已检出的分支从上游快进。实时汇总会列出发生移动的引用
+  及其提交数、本就已是最新的仓库、带原因的跳过（游离的 HEAD、历史已分叉、有未完成
+  的操作、与检出冲突的本地更改）以及失败项，部分成功时成功与错误一并保留。拉取
+  从不合并或变基，并保留无关的本地更改，与工具栏的拉取完全一致。取消会停止其余
+  仓库、保留已完成的结果，即使网络读取卡住也能释放应用。各远端的 prune 设置优先于
+  `fetch.prune`。由 ChrisLauinger77 贡献。(#69)
+- **应用内的「更新内容」发布说明。** 状态栏的铃铛与欢迎页底部的「更新内容」
+  链接可以打开每个版本的发布说明，正在运行的版本会被标出，issue 编号可跳转到
+  GitHub。在读过当前版本的说明之前，铃铛上会带一个小圆点。
 
-### Changed
-- The tab strip shares a narrow window the way a browser does: tabs shrink to fit,
-  long names truncate, the close button stays only on the active tab, and the strip
-  only scrolls once every tab has reached its minimum width. A wide window looks
-  exactly as before.
-- On macOS the tabs sit in the title bar next to the traffic lights, like a browser,
-  instead of under an empty title row. Drag the window by the tab strip and
-  double-click it to zoom. Windows and Linux keep their native title bar.
+### 变更
+- 标签栏像浏览器一样共享窄窗口：标签页收缩以适应空间，长名字截断，仅活动标签页保留
+  关闭按钮，只有在每个标签页都达到最小宽度之后标签栏才会滚动。宽窗口下与之前完全
+  一致。
+- 在 macOS 上，标签页像浏览器一样进入标题栏、紧挨红绿灯按钮，而不再占用一行空标题。
+  可以用标签栏拖动窗口、双击缩放。Windows 与 Linux 保留原生标题栏。
 
-### Fixed
-- Creating a pull request from a fork into the upstream repository with a
-  fine-grained GitHub token now says why GitHub refused it: such a token can only
-  act on repositories of the account it was created for, so it needs a classic token
-  with the repo scope. The same refusal on your own repository points at the missing
-  pull request permission. (#77)
+### 修复
+- 使用细粒度 GitHub 令牌把拉取请求从 Fork 创建到上游仓库时，现在会说明 GitHub 拒绝
+  的原因：这类令牌只能作用于创建它所属账户的仓库，因此需要改用带 repo 权限的
+  Classic token。在自己的仓库上遇到同样的拒绝时，会提示缺少拉取请求权限。(#77)
 
 ## [0.23.0] — 2026-10-13
 
-The working-copy release. Folders in the file tree stage and unstage as one, the
-diff marks the change you are standing on, Settings has a filter box, and a refused
-push tells you what the server said. The settings filter is noyobo's work, the
-multi-file staging fix is chrismo80's, the empty-commit guard is Bunthoeun Tok's.
+工作副本版本。文件树中的文件夹可以整体暂存与取消暂存，diff 会标出你当前停留
+的更改，设置新增筛选框，推送被拒时会回显服务端返回的信息。设置筛选来自
+noyobo，多文件暂存修复来自 chrismo80，空提交拦截来自 Bunthoeun Tok。
 
-### Added
-- **Filter settings by title or keyword.** The search field focuses when Settings
-  opens, hides non-matching cards and sections, and accepts multiple terms. Enter
-  lands on the first match with a locate flash. Escape clears the filter before
-  closing; closing resets it, and opening a specific section still works. (#33)
-- **Stage or unstage a whole folder.** In the working copy's folder tree every folder
-  row carries the same checkbox its files have: unticked under Changes (tick to stage
-  everything inside, recursively), ticked under Staged (untick to unstage it all), and
-  half-filled in All files when a folder holds both. The chevron and the name still
-  fold the folder. (#65)
-- **The current change is marked.** Stepping with N / P, → or the header chevrons
-  draws a gold bar along the left edge of the change you landed on and the header counts
-  "2 of 7 changes", so you can tell which change is the active one in a long diff. The
-  file history diff gets the same marker. (#75)
-- **View options stays open.** Toggling Word diff, Ignore whitespace, Wrap or Show
-  whole file no longer closes the menu, so several options can be changed in one go;
-  Escape or a click outside closes it. (#67)
-- **Push refusals quote the server.** When a remote refuses a ref (a protected branch,
-  a pre-receive hook) the failure toast now carries what the server printed, such as
-  GitHub's "Changes must be made through a pull request", under the one-line reason.
-  (#76)
+### 新增
+- **按标题或关键词筛选设置。** 打开设置时搜索框自动获得焦点，隐藏不匹配的
+  卡片与分区，并支持多个关键词。回车跳到第一个匹配项并闪烁定位。Esc 先清除
+  筛选、再关闭；关闭会重置筛选，直接打开某个分区仍然可用。(#33)
+- **整文件夹暂存或取消暂存。** 工作副本的文件树中，每个文件夹行都带有与其
+  文件相同的复选框：「更改」下未勾选（勾选会递归暂存其中的全部内容），
+  「已暂存」下已勾选（取消勾选即全部取消暂存），「全部文件」下文件夹内两种
+  状态并存时显示半选。折叠箭头和名称仍然用于折叠文件夹。(#65)
+- **当前更改会被标记。** 用 `N` / `P`、`→` 或标题栏的箭头步进时，会在所停留
+  更改的左侧边缘画一条金色竖条，标题栏显示「2 / 7 处改动」，长 diff 中一眼
+  即可看出当前处于哪一处更改。文件历史的 diff 也有同样的标记。(#75)
+- **视图选项菜单保持打开。** 切换词级 diff、忽略空白字符、自动换行或显示
+  整个文件不再关闭菜单，可以一次调整多个选项；Esc 或点击菜单外部关闭。(#67)
+- **推送被拒时回显服务端信息。** 远端拒绝某个引用时（受保护分支、pre-receive
+  钩子），失败提示会在单行原因下附带服务器打印的内容，例如 GitHub 的
+  “Changes must be made through a pull request”。(#76)
 
-### Fixed
-- Staging or unstaging a multi-file selection no longer fails with "the index is
-  locked": the selection goes to the engine as one call with a single index write
-  instead of one call per file racing for the lock (#66)
-- **⌘⏎ no longer makes an empty commit.** With nothing staged the Commit button was
-  disabled, but the shortcut still committed; it now asks you to stage first, and the
-  engine refuses a commit that changes nothing (a merge still commits). A file filter
-  that hides the staged files no longer disables Commit or drops its file count.
+### 修复
+- 多文件选择下的暂存或取消暂存不再报「索引已锁定」：选择会作为一次调用交给
+  引擎，只写一次索引，而不是每个文件各调一次、互相争抢锁。(#66)
+- **`⌘⏎` 不再产生空提交。** 没有暂存内容时「提交」按钮已禁用，但快捷键仍会
+  提交；现在会提示先暂存，引擎也会拒绝不产生任何更改的提交（合并仍可提交）。
+  隐藏了已暂存文件的文件筛选不再禁用「提交」或丢掉文件数量。
+
+## [0.22.1] — 2026-10-08
+
+补齐 0.22.0 遗留的中文文案，并修复本地开发环境在 Windows 上的依赖安装。
+仅翻译与文案，无功能变更。
+
+### 变更
+- **溯源（Blame）界面全面汉化。** 命令面板入口、diff 头部按钮、菜单项、
+  文件选择器占位符，以及「此文件尚无提交」「在此提交上溯源」等提示。
+- **冲突解决器文案汉化。** 变基/拣选/还原三种场景下 A、B 两侧的语义说明
+  （例如「变基进行中时，Git 把这一侧称为 HEAD」）、完成提示、离开确认
+  对话框，以及手工编辑结果的替换与丢弃提示。
+- **设置表单标签汉化。** 提供方、邮箱、名称等字段标签，未找到编辑器时的
+  空状态说明，以及命令行工具卡片。
+- 其他细节：命令面板的溯源分组、差异复制的选中提示、查找作者输入框、
+  状态栏的「设置 AI」、用户名标签。
+
+### 修复
+- 工作副本的「更改 / 已暂存」分区标题与检查器的「文件」标题此前一直是英文。
+- 设置中的命令行工具卡片此前显示英文的「命令行工具 / 安装 / 卸载」和
+  文件历史的「差异 / 溯源」视图切换。
+- 侧边栏与提交图菜单中的「合并到当前分支」「将当前分支快进到此处」。
+- `vitest.config.ts` 里 `highlight.js` 的别名写死了
+  `apps/desktop/node_modules`，在依赖被提升到仓库根目录的布局下会失效。
 
 ## [0.22.0] — 2026-10-08
 
-The remotes release. Repositories with more than one remote get a "Pull from" and a
-"Push to" list on the toolbar, and the plain buttons now follow the branch's upstream
-instead of the first remote in the list. The welcome page can scan a whole folder of
-projects into recents, a commit's files can be read on one scrolling page, ⌘P jumps
-between repositories, and side-by-side diffs pair changed lines with the line that
-really replaced them, with the minimap following suit. The scan, the tab names, the
-all-files page and ⌘P are a contributor's work, as are the terminal focus, the empty
-panes and the op-ssh-sign fix.
+同步上游 v0.21.1 之后的开发版（`6bea2ca`…`498999b`）：仓库文件夹扫描、
+标签页清理与同名消歧、仓库快捷切换、单页查看一次提交的全部改动，以及
+统一空状态面板。全部界面文案已汉化。
 
-### Added
-- **Scan a folder for repositories.** The folder-search button in the Recent
-  repositories header (and Scan in the empty state) picks a folder, walks every folder
-  under it for Git repositories, including submodules and repositories nested inside
-  others, skipping hidden and dependency folders such as node_modules, and lists what it
-  found with checkboxes. Repositories already in
-  recents are marked, and Add puts the picked ones into the list without opening them. (#60)
-- **Same-named tabs tell you which is which.** When two open repositories share a
-  folder name, such as a fork and the original or two clones, each tab adds the
-  nearest parent folder that sets it apart (“payments · shared-services”). (#60)
-- **Every file of a commit on one page.** The diff header of a commit file gains a
-  File / All files switch. All files stacks every changed file in one scrolling page,
-  GitLab-style: a sticky header per file with its status, folder and line counts, a
-  collapse arrow, Collapse all, and a button back to the single-file view. Inline or
-  side by side and the view options apply to every file at once. Diffs load as they
-  scroll into view, files over 1,500 changed lines start collapsed, clicking a file in
-  the commit's file list scrolls to it, scrolling moves the file list's highlight, and
-  [ / ] step between files. The choice is remembered. (#60)
-- **Pull from and push to any remote.** With more than one remote, the Pull and Push
-  menus list every remote under "Pull from" / "Push to", with the default ticked (#61).
-  The default follows the current branch's upstream, then `origin`, instead of whatever
-  remote happened to be listed first. Pulling from another remote merges or rebases
-  onto that remote's branch of the same name, like `git pull <remote> <branch>`, and
-  pushing to another remote leaves the branch's upstream alone. The command palette
-  carries the same entries.
-- **⌘P switches repositories.** A search box over every recent repository, matching
-  name or path, with the current repository and open tabs marked. Enter switches to the
-  repository's tab when it is already open and opens a new tab otherwise; it works from
-  the welcome page too. ⌘K stays the command palette (⌘P used to open it as well). (#60)
-- **⌘T opens a repository in a new tab**, the same as the + button at the end of the
-  tab strip. (#60)
+### 新增
+- **扫描文件夹批量添加仓库。**「最近仓库」标题栏右侧的文件夹搜索按钮
+  （空状态下也有「扫描」）会递归遍历所选目录下的每一个文件夹查找 Git
+  仓库，包括子模块与嵌套在其他仓库内部的仓库，自动跳过隐藏目录和
+  `node_modules` 之类的依赖目录，并列出结果供勾选。已在最近列表中的仓库
+  会被标记，「添加」把勾选的那些加入列表而不打开它们。
+- **同名标签页一眼可辨。** 当两个已打开的仓库文件夹同名时（例如 fork 与
+  原版，或两份 clone），每个标签页会补上最近一级能区分它们的父级目录
+  （形如「payments · shared-services」）。
+- **一次提交的全部改动集中在一页。** 提交文件的 diff 顶部栏新增
+  「单文件 / 全部文件」切换。「全部文件」以 GitLab 式单页堆叠该提交的所有
+  改动文件：每个文件有吸顶标题（状态、目录与增删行数）、折叠箭头、
+  「全部折叠」，以及回到单文件视图的按钮。内联/并排与视图选项对所有文件
+  同时生效。diff 在滚动进入视口时才加载，超过 1500 行改动的文件默认折叠，
+  在提交的文件列表中点击某个文件会滚动到它，滚动时文件列表的高亮随之
+  移动，`[` / `]` 在文件间步进。该选择会被记住。
+- **`⌘P` 快速切换仓库。** 一个覆盖全部最近仓库的搜索框，按名称或路径匹配，
+  当前仓库与已打开的标签页均有标记。回车在仓库标签页已打开时切换过去，
+  否则新开一个标签页；在欢迎页同样可用。`⌘K` 仍是命令面板（`⌘P` 此前也
+  会打开它）。
+- **`⌘T` 在新标签页打开仓库**，与标签栏末尾的 + 按钮一致。
 
-### Fixed
-- Side-by-side diffs pair each changed line with the line that actually replaced it
-  (#62). A line inserted between two edited lines used to steal the next deletion,
-  so the word marks described the wrong edit and the real replacement sat alone on
-  the row below. Lines are now paired by how many words they share; an unrelated
-  insertion gets its own row, and a single replaced line always shares one. The diff
-  minimap reads the same pairs, so its marks line up with the rows (#63).
-- Opening the terminal now focuses its input immediately, so typing works without
-  clicking inside it first. (#56)
-- Commit signing through 1Password's op-ssh-sign never found the signature: the
-  buffer handed to the signer carried a `.buf` extension, and op-ssh-sign writes its
-  `.sig` with the extension replaced rather than appended. The buffer has no extension
-  now, so ssh-keygen and op-ssh-sign land on the same file. (#59)
-- A tab whose folder was moved or deleted no longer lingers next to the repository's
-  new location. The tab strip checks its folders and closes the ones that are gone,
-  with a note naming them. (#60)
-- Clicking into a file diff and pressing ← closes it again, and → steps to the next
-  change. The window-level arrow shortcuts never fired: the shortcut hook marked the
-  key event as handled before the diff panel checked it, so only the file list's own
-  keys worked.
-- A commit clicked while a search was still running stays selected. The first search
-  in a repository can take a moment, and when its result arrived it jumped to the
-  first match even though you had already picked another commit. A late result now
-  keeps your selection, and clicking a matching commit moves the "n of m" counter to
-  it so Enter continues from there.
+### 修复
+- 打开终端后输入框立即获得焦点，无需先点击一下才能打字。
+- 文件夹被移动或删除的标签页不再残留在仓库的新位置旁边。标签栏会检查每个
+  标签页的文件夹并关闭已消失的那些，并提示被关闭的是哪些。
+- 在文件 diff 中点击后按 `←` 可以关闭它，按 `→` 可以步进到下一处改动。
+  这两个窗口级方向键快捷键此前从未生效：快捷键钩子在 diff 面板检查之前就把
+  键盘事件标记为已处理，因此只有文件列表自身的按键有效。
 
-### Changed
-- **Empty panes use one panel.** Diff blanks, a file with no history, an empty graph, a commit with no files, a welcome search with no matches, and an empty rebase plan use a centered panel (icon, title, one line) instead of a faint sentence. A staged whitespace-only file says those changes are still staged. (#50)
-- Recent repositories keep up to 1,000 entries instead of 30, so a scanned folder of
-  projects is not cut short. (#60)
+### 变更
+- **空状态统一为一个面板。** diff 空白区、没有历史的文件、空提交图、
+  没有文件的提交、欢迎页搜索无结果、以及空的变基计划，都改为居中面板
+  （图标、标题、一行说明），而不是一行灰字。仅含空白字符改动的已暂存
+  文件会说明这些改动仍处于暂存状态。
+- 最近仓库上限由 30 条提升至 1000 条，扫描出的一整个项目目录不会被截断。
 
 ## [0.21.1] — 2026-10-04
 
@@ -673,6 +700,27 @@ the Windows report.
 - **"Show in file manager" on Windows opens the file's folder again.** Explorer was
   handed a path with forward slashes, quoted as a whole together with its `/select`
   switch, and fell back to a default folder. Reported by Christian Lauinger. (#26)
+
+## [0.15.1] — 2026-09-17
+
+中文版同步至上游 `b3faaf1`，包含 v0.15.0 与后续 Windows 文件定位修复。
+
+### 新增
+- 侧边栏添加远端并立即获取分支。
+- 跨 Fork 创建上游 PR/MR，可选择目标仓库。
+- 默认克隆目录与终端右键菜单。
+
+### 修复
+- Windows SSH 使用 OpenSSL，支持 ed25519/ECDSA 主机密钥。
+- Windows 文件管理器正确定位文件。
+- 长行差异的滚动性能、滚动后选区保持与完整内容复制。
+- 合入 Linux Wayland 紧凑标题栏改进。
+
+### 中文化与发行
+- 补齐新功能文案、错误消息、无障碍标签和对应测试。
+- 保留中文版更新地址与公钥，更新中文开发说明、路线图和下载入口。
+- 本次仅提供 Windows x64 NSIS/MSI 安装包；Windows 源码构建新增原生 Perl 依赖。
+- 详细说明见 [docs/mcp-release-v0.15.1.md](docs/mcp-release-v0.15.1.md)。
 
 ## [0.15.0] — 2026-09-16
 
@@ -1041,8 +1089,8 @@ description, and a welcome page that behaves like the rest of the app.
 - **Worktrees.** A Worktrees section in the sidebar lists every working tree of
   the repository, main first, with its branch, an uncommitted-changes dot, a
   lock mark and a warning when the folder is gone. Click a row to open that
-  worktree as its own tab. "New worktree…" (sidebar, command palette, a branch's
-  "Open in new worktree…" or a commit's "New worktree from here…") creates a
+  worktree as its own tab. "新建工作树…" (sidebar, command palette, a branch's
+  "在新工作树中打开…" or a commit's "从这里新建工作树…") creates a
   sibling folder named `<repo>-<branch>` on a new or existing branch and opens
   it. Removing confirms first, refuses a dirty folder unless you opt into
   deleting the changes, and a prune action forgets entries whose folder was
@@ -1071,12 +1119,12 @@ description, and a welcome page that behaves like the rest of the app.
   still one message, so drafts and generated messages keep working.
 - **Welcome page.** Recent repositories are rows with an icon, a home-relative
   path, the time, and a menu with Open, Reveal in Finder, Copy path and Remove.
-  Moved or deleted folders are marked "folder missing" instead of failing. The
+  Moved or deleted folders are marked "文件夹缺失" instead of failing. The
   search box has focus on arrival and the arrow keys and Enter open a
   repository. A fresh install gets an empty state with Open and Clone, and the
-  version with a "Check for updates" link sits in the footer.
+  version with a "检查更新" link sits in the footer.
 - Click a hash in the graph to copy it; hover a relative time for the full
-  date. An empty filtered graph offers "Clear filters".
+  date. An empty filtered graph offers "清除过滤条件".
 
 ### Changed
 - **Conflict resolver.** Color is an accent, not a wash: thin colored edges
@@ -1092,16 +1140,16 @@ description, and a welcome page that behaves like the rest of the app.
   the same style as Changes and Staged, and conflicted files no longer appear
   a second time in the Changes list.
 - **Settings.** Single controls sit on their title row. Profiles are cards with
-  an avatar, an "In use" badge, a Use button, a confirmed remove, and a tidy
+  an avatar, an "使用中" badge, a Use button, a confirmed remove, and a tidy
   list of linked accounts with a switch per account; adding a profile is a
   labeled form. Accounts are readable cards with a menu and a labeled connect
-  form behind an "Add account" button; the credential-helper switch has its own
+  form behind an "添加账户" button; the credential-helper switch has its own
   row. The AI tab reports Reachable or Not reachable beside Test connection,
   shows detected CLI agents as cards, and lays prefix rules out as a small
   table. The card, field, row and empty-state primitives are shared by every
   tab.
 - **Commit details** in the inspector: the close button moved into the panel
-  header, long bodies fold behind "Show full message", author, time, hash,
+  header, long bodies fold behind "显示完整消息", author, time, hash,
   parents and refs share one card with the graph's ref icons, and the file list
   uses the working copy's letter badges and plain rows. Tree view has a fold
   button in each list's own header.
@@ -1189,7 +1237,7 @@ commit hashes now jump straight to their commit.
 
 ### Fixed
 - The commit actions no longer overflow a narrow working copy panel: with the
-  merge-only "Abort merge" button present (or a wide "Commit N files" label),
+  merge-only "中止合并" button present (or a wide "提交 N 个文件" label),
   the Commit button was clipped at the panel edge — the action row now wraps
   onto extra lines instead.
 - Searching a short commit hash (down to git's 4-character minimum, e.g. one
@@ -1222,14 +1270,14 @@ commit hashes now jump straight to their commit.
 - ⌘⏎ commits from anywhere, Esc closes the editor, the diff, the file history
   and the conflict resolver (which now also takes focus on open), and the
   working-copy file list is keyboard-navigable (arrows, Enter, Space).
-- Reduce motion now disables all transitions and animations, including the
+- 减少动效 now disables all transitions and animations, including the
   splash logo draw and smooth scrolling in the diff minimap and conflict
   resolver.
 - Long paths and branch names no longer push buttons out of the conflict
   resolver header, terminal bar, welcome rows and sidebar; empty sidebar
   sections say so instead of rendering a blank body; hover-only row actions
   become visible when focused with the keyboard.
-- Accounts re-checks run in parallel and show an explicit "could not check"
+- Accounts re-checks run in parallel and show an explicit "无法检查"
   state instead of silently keeping the last known one, AI provider keys are
   migrated to the keyring once instead of on every launch, and checking for
   updates shows a pending toast.
@@ -1244,14 +1292,14 @@ commit search also learned the move everyone expects: paste a hash and the
 graph takes you straight there.
 
 ### Added
-- **Pull requests in the app** — a new sidebar section lists the open pull
+- **拉取请求 in the app** — a new sidebar section lists the open pull
   requests (GitHub, GitLab, Bitbucket Cloud) for the current repository's
   remote, using the hosting account already connected in Settings →
   Authentication. Each entry shows its number, title and draft state; the row
   menu checks the pull request out locally (same-repo branches get proper
   tracking, fork PRs land on a `pr/<number>` branch via the forge's pull
   ref), opens it in the browser, or copies its URL.
-- **Create pull requests without leaving AngKorGit** — the status bar button,
+- **创建拉取请求s without leaving AngKorGit** — the status bar button,
   palette command and sidebar "+" now open an in-app dialog when a connected
   account matches the remote: pick the target branch (pre-selected from the
   forge's default branch), write or AI-generate the description, optionally
@@ -1264,7 +1312,7 @@ graph takes you straight there.
   chosen people are asked for review as part of creation. Your own connected
   account is left out of the list, and the member list is remembered for the
   session so reopening the dialog is instant.
-- New Settings → Git toggle "Pull requests": turn it off to hide the sidebar
+- New Settings → Git toggle "拉取请求": turn it off to hide the sidebar
   section and stop fetching pull requests entirely, for people who don't use
   them. The create button then falls back to the pre-filled browser page.
 - **Searching a commit hash jumps to it in the graph** — pasting a hash (7 to
@@ -1273,7 +1321,7 @@ graph takes you straight there.
   it to the center, selects it and marks it with a highlight, so the commits
   around it stay visible. Clicking any other commit clears the highlight and
   the search box, Enter re-runs the jump, and a hash that doesn't exist keeps
-  the graph untouched with a small "Commit not found" note instead of
+  the graph untouched with a small "找不到提交" note instead of
   emptying the view. Text searches still filter as before, and ⌘F focuses
   the commit search whenever no diff is open (a diff keeps its find bar).
 
@@ -1354,7 +1402,7 @@ itself while you wait.
 The signing release. Commits made in AngKorGit finally carry your signature:
 if your git config says sign, the app signs — SSH or GPG, the same key and the
 same rules as your terminal, with nothing to set up in the app. Alongside it,
-the AI settings grew a real model picker and the repository switcher learned
+the AI 设置 grew a real model picker and the repository switcher learned
 to scroll.
 
 ### Added
@@ -1372,8 +1420,8 @@ to scroll.
   of the window with no way to scroll, hiding repositories and the "Open
   repository…" action. The repository list now scrolls inside the menu while
   the open/clone/profile actions stay pinned and always reachable.
-- **Pick AI models from a list** — the AI settings no longer make you type
-  model names from memory: a "Load models" button fetches what your API key
+- **Pick AI models from a list** — the AI 设置 no longer make you type
+  model names from memory: a "加载模型" button fetches what your API key
   (and custom base URL) can actually access — OpenAI-compatible endpoints
   including Groq, Ollama and LM Studio, plus Anthropic and Gemini — and shows
   them as a click-to-select list. The field stays editable, so custom and
@@ -1399,7 +1447,7 @@ instead of nudging the checked-out branch sideways.
   back on always closes the diff and returns you to the graph, whether the diff
   hid the sidebar or you had already hidden it yourself.
 - **Confirmations show the path in its own panel** — the file path used to be
-  quoted inside the sentence (and inside the "Delete …?" heading), which turned
+  quoted inside the sentence (and inside the "删除…？" heading), which turned
   a deep path into a three-line title broken mid-word. Titles are short again
   and the path sits in a monospace panel below, wrapping at directory
   boundaries with the folders dimmed and the filename bright.
@@ -1411,10 +1459,10 @@ instead of nudging the checked-out branch sideways.
 ### Fixed
 - **Long file paths no longer bleed out of confirmation dialogs** — discarding
   a change to a deeply nested file showed the path running straight past the
-  edge of the "Discard changes?" popup, because a path has no spaces to wrap
+  edge of the "丢弃更改？" popup, because a path has no spaces to wrap
   at. Both the title and the body of every dialog now wrap anywhere in a long
   word, so the whole path stays inside the box — this also covered the
-  "Delete <path>?" confirmation, which had the same fault (#2).
+  "删除 <path>？" confirmation, which had the same fault (#2).
 
 ## [0.6.3] — 2026-08-20
 
@@ -1428,7 +1476,7 @@ properly invisible.
   Windows, fetching, pulling, pushing or letting auto-fetch run would flash a
   PowerShell/terminal window on screen for a moment and steal keyboard focus
   from whatever you were typing in. Every helper process the app runs (the
-  `git credential` handshake, `ssh-keygen`, the AI CLI probes, open/reveal in
+  `git 凭据` handshake, `ssh-keygen`, the AI CLI probes, open/reveal in
   file manager) is now launched with `CREATE_NO_WINDOW`, so it stays invisible
   (#1).
 
@@ -1468,16 +1516,16 @@ instead of the top of the file.
   conflicts prefill both sides so the code can be aligned/merged, resolved
   blocks prefill the picked lines. Edits apply live as you type, Esc cancels
   the typing, clicking away keeps it, and nothing touches the disk until
-  "Mark resolved". Edited lines carry a pencil marker, count toward the
+  "标记已解决". Edited lines carry a pencil marker, count toward the
   resolved total, and a hover undo button discards an edit back to the
   checkbox picks; the whole-file editor behind the header pencil still works
   as before.
-- **Per-conflict "Take all A" / "Take all B"** — each conflict block carries
+- **Per-conflict "全部取 A" / "全部取 B"** — each conflict block carries
   its own take-a-whole-side checkboxes, so one click resolves that conflict
   without ticking line by line (the pane-header checkboxes still take a side
   for every conflict at once).
-- **Abort merge next to the commit button** — during a merge the commit box
-  shows an "Abort merge" button beside Commit (with the merge message already
+- **中止合并 next to the commit button** — during a merge the commit box
+  shows an "中止合并" button beside Commit (with the merge message already
   prefilled), and it stays visible even when the status is otherwise clean;
   the toolbar state badge menu still works and both paths now clear the
   prefilled merge message.
@@ -1489,7 +1537,7 @@ instead of the top of the file.
 
 ### Changed
 - **Conflict navigation moved to the Output divider** — a centered
-  "Conflict n of m" pill with prev/next arrows floats between the panes and
+  "冲突 n / m" pill with prev/next arrows floats between the panes and
   the Output, GitKraken-style, instead of living in the window header; the
   resolver also auto-jumps to the first conflict on open and the arrows show
   even for a single conflict.
@@ -1503,7 +1551,7 @@ instead of the top of the file.
 - **AI conflict explanations were invisible** — the ✨ button's answer used to
   render below the entire file at the bottom of the A/B panes, so clicking
   appeared to do nothing. The explanation now opens in a floating panel over
-  the panes, with an immediate "Explaining conflict…" state while the AI
+  the panes, with an immediate "正在解释冲突…" state while the AI
   works and a dismiss button.
 - **Conflict resolver Output pane now follows the work** — picking lines or
   editing a conflict auto-scrolls the Output pane to that conflict's result,
@@ -1514,9 +1562,9 @@ instead of the top of the file.
 - **Hand-edit safety** — Esc now reverts the editor's typing instead of
   silently keeping it (a stray keystroke can no longer mark a conflict
   resolved with both sides duplicated), an emptied edit now previews and
-  saves consistently as a deleted section, cancelling a "replace hand edits?"
+  saves consistently as a deleted section, cancelling a "替换手工编辑？"
   dialog no longer half-applies the replacement, and files that legitimately
-  contain `<<<<<<<` mid-line no longer block "Mark resolved".
+  contain `<<<<<<<` mid-line no longer block "标记已解决".
 
 ## [0.6.0] — 2026-08-16
 
@@ -1544,11 +1592,11 @@ walk files.
   each stored token against its provider. Expired or revoked tokens show a
   clear warning with a one-click Reconnect that prefills everything except the
   new token; GitHub and GitLab tokens with a known expiry date show
-  "expires in N days" before they die
+  "N 天后过期" before they die
 - **Previous/next file navigation in the diff view** — arrows and `[` / `]`
   step through the files of a commit or the working copy without going back
-  to the file list, with an "n of m" position indicator
-- **"Create pull request" in the status bar** — whenever the current branch is
+  to the file list, with an "n / m" position indicator
+- **"创建拉取请求" in the status bar** — whenever the current branch is
   a feature branch on a recognized forge, a quiet button in the footer (and a
   command palette entry) opens the pre-filled pull/merge request page on
   GitHub, GitLab (including self-hosted), or Bitbucket — there when you want
@@ -1557,7 +1605,7 @@ walk files.
 ### Fixed
 - A failed push or fetch on a host with a connected account now says that the
   account's token may have expired and points at Settings → Authentication,
-  instead of a generic "credentials refused" message — and the account is
+  instead of a generic "凭据被拒绝" message — and the account is
   marked unverified so Settings reflects reality
 
 ## [0.5.0] — 2026-08-15
@@ -1568,20 +1616,20 @@ bug it found — from a conflict-corrupting parser to app-freezing edge cases.
 
 ### Added
 - **Interactive rebase** — right-click a commit in the graph and choose
-  "Interactively rebase onto here…" to reorder, reword, squash, fixup, or drop
+  "在此处交互式变基…" to reorder, reword, squash, fixup, or drop
   the commits above it. The rebase is all-or-nothing: if a step would
   conflict, nothing is changed and the message names the commit to reorder or
   drop. Undo restores the previous state with one click
 - **Select commits and squash them directly** — ⌘-click or shift-click to
   select several commits in the graph, then right-click for "Squash N
-  commits" or "Drop N commits"; the rebase plan opens pre-filled so you can
+  commits" or "丢弃 N 个提交"; the rebase plan opens pre-filled so you can
   adjust the combined message and confirm in one click
 - **Terminal sessions persist per repository** — switching to another repo tab
   and back reattaches the same shell with its scrollback and any running
   command intact. A session ends only when its repo tab is closed, the shell
   exits, or the app quits
 - **File history covers the file's whole lifetime** — it loads 500 changes at
-  a time with a "Show older changes" button instead of stopping at the 200
+  a time with a "显示更早的更改" button instead of stopping at the 200
   most recent
 - **AI API keys are stored in the OS keychain** instead of plaintext local
   storage, matching how hosting tokens are kept. Existing keys migrate
@@ -1590,7 +1638,7 @@ bug it found — from a conflict-corrupting parser to app-freezing edge cases.
 ### Fixed
 - The "rebase" badge no longer sticks forever after a conflicted rebase was
   resolved by hand — the state badge in the toolbar is now a menu offering
-  continue, abort, or "clear state, keep everything as is" for rebase, merge,
+  continue, abort, or "清除状态，保持一切原样" for rebase, merge,
   cherry-pick, revert, and bisect states (previously the app had no way to
   continue or conclude a paused rebase at all)
 - The conflict resolver no longer corrupts files whose content contains lines of
@@ -1679,7 +1727,7 @@ themes and kept fresh by background fetching.
   Previously, merging a branch whose changes were already contained in the
   source fast-forwarded — the branch pointer moved with no visible
   "Merge branch 'x' into y" commit on the graph, which read as "the merge did
-  nothing". Drag-and-drop merge and the "Merge into current" context menus now
+  nothing". Drag-and-drop merge and the "合并到当前分支" context menus now
   record a real merge commit; the drop dialog offers a fast-forward option —
   shown only when the target is strictly behind, like GitKraken. Pull still
   fast-forwards when it can
@@ -1742,7 +1790,7 @@ like they worked and did not; those are fixed or gone.
   appears only for verified accounts, and unverified ones are labelled as such.
   Bitbucket verification also detects the real Bitbucket username from the
   Atlassian email, so the stored username is the one git actually needs
-- **The "SSH private key" setting now does something**: present since the first
+- **The "SSH 私钥" setting now does something**: present since the first
   commit, its value was never sent to the git engine — only `~/.ssh/id_ed25519`
   and `~/.ssh/id_rsa` were ever tried, so anyone with a differently-named key
   entered a path, saw no error, and still could not authenticate. The configured
@@ -1753,7 +1801,7 @@ like they worked and did not; those are fixed or gone.
   switching back meant re-entering everything. Each provider keeps its own
   settings now, restored on switch and across restarts. This also stops one
   provider's API key being sent to another
-- **"Reduce motion" now reduces motion**: the toggle was stored and never read.
+- **"减少动效" now reduces motion**: the toggle was stored and never read.
   It now disables the app's movement animations (dialogs, fades, slides, the
   diff caret, Framer Motion) — scoped to exactly those, so enabling it costs
   nothing while scrolling — and it defaults to your OS reduce-motion preference
@@ -1779,7 +1827,7 @@ like they worked and did not; those are fixed or gone.
   credential source the engine tries
 
 ### Removed
-- **Settings that did nothing**: the "Git executable" field claimed to configure
+- **Settings that did nothing**: the "Git 可执行文件" field claimed to configure
   the built-in terminal but was read by no code (the terminal spawns your shell),
   and an unused `githubUser` value sat in stored settings. Both are gone, along
   with the Advanced card that held them and an unused `repo_discover` IPC command
@@ -1788,11 +1836,11 @@ like they worked and did not; those are fixed or gone.
 
 ### Fixed
 - **AI explanations no longer stick to the wrong commit**: selecting a
-  different commit (or conflict file) clears the previous "Explain with AI"
+  different commit (or conflict file) clears the previous "用 AI 解释"
   result instead of showing it under the new selection; an in-flight
   explanation can no longer land on a commit you've already navigated away from
 - **AI explanation panels no longer clip long lines**: unbreakable tokens
-  (long paths, URLs) in "Explain with AI" output and commit bodies now wrap
+  (long paths, URLs) in "用 AI 解释" output and commit bodies now wrap
   instead of overflowing the inspector/conflict panels, and the assistant is
   instructed to answer in plain text (no raw markdown syntax on screen)
 - **Commit message drafts no longer leak between repositories**: the draft (and
@@ -1803,7 +1851,7 @@ like they worked and did not; those are fixed or gone.
 
 ### Added
 - **Customizable commit message style**: Settings → AI Assistant now has a
-  "Commit message style" section — pick Conventional commits, Plain summary, or
+  "提交消息风格" section — pick Conventional commits, Plain summary, or
   describe your own convention in plain words. Branch prefix rules
   (`staging → [support]`, `feature/* → [{suffix}]`, tokens `{branch}`,
   `{suffix}`, `{ticket}`; first match wins) are enforced by AngKorGit itself
@@ -1812,7 +1860,7 @@ like they worked and did not; those are fixed or gone.
   structured per capability so future AI features (e.g. code review) can carry
   their own conventions.
 - **AI features without an API key — use the AI CLI you already have**: a new
-  "Installed AI CLI" provider in Settings → AI Assistant detects Claude Code,
+  "已安装 AI CLI" provider in Settings → AI Assistant detects Claude Code,
   Codex CLI, Gemini CLI, OpenCode and Antigravity CLI (`agy`, model overrides
   like `gemini-3.1-pro-high`) on your machine and runs them locally for
   commit messages, diff explanations, conflict help and reviews. Requests go
@@ -1837,7 +1885,7 @@ like they worked and did not; those are fixed or gone.
 - **First-lane avatars were clipped on their left edge**: the lane origin now
   leaves room for the full avatar circle
 - **Relative times no longer wrap to two lines**: the time column fits the
-  widest value ("11mo ago") on a single line
+  widest value ("11 个月前") on a single line
 - **Website**: docs pages now emit their own meta description and a correct
   per-page canonical URL (previously every page canonicalized to the
   homepage); footer "Contributing" link no longer 404s; docs titles are
@@ -1896,7 +1944,7 @@ like they worked and did not; those are fixed or gone.
 - **Diffs feel like a read-only editor**: click a pane to place a blinking
   caret, then ⌘A selects just that side (old or new) and ⌘C copies its full
   text — every line, correctly formatted, straight from the diff data.
-  "Select all" also sits in the right-click menu
+  "全选" also sits in the right-click menu
 - **The living graph**: author avatars are the commit nodes (merges stay
   dots), and a BRANCH/TAG rail docks one pill per branch beside the graph —
   laptop/cloud icons for local/origin presence, ✓ on the checked-out branch,
@@ -1952,7 +2000,7 @@ The first release. 🏛️
 - Full-width diff view with **minimap**, previous/next-change navigation,
   inline & side-by-side, word-level diff, whole-file mode, image diffs —
   virtualized for any file size, editor-grade smooth scrolling and panning
-- **File history**: ⌘K → "File history…" (or right-click a file) — docked
+- **File history**: ⌘K → "文件历史…" (or right-click a file) — docked
   commit list showing who changed the file and when, one-click diff switching,
   side panels auto-collapse for a full-width review
 - **Built-in file editor**: right-click → Edit file, ⌘S saves in place

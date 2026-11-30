@@ -1,7 +1,7 @@
-import { memo, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { GraphRow as GraphRowData, RefInfo } from '@angkorgit/core';
 import { Badge, HoverCard, HoverCardContent, HoverCardTrigger, cn } from '@angkorgit/design-system';
-import { Archive, Check, Cloud, GitMerge, Monitor, Tag as TagIcon, FolderTree } from 'lucide-react';
+import { Archive, Check, Cloud, CloudOff, GitMerge, Monitor, Tag as TagIcon, FolderTree } from 'lucide-react';
 import type { CommitInfo } from '@angkorgit/core';
 import { Avatar } from '@/components/Avatar';
 import { toast } from 'sonner';
@@ -13,8 +13,6 @@ export const REF_COL_WIDTH = 150;
 export const GUTTER_GAP = 10;
 export const AUTHOR_COL_WIDTH = 112;
 const OVERFLOW_BADGE_WIDTH = 34;
-const REF_STACK_SIDE_OFFSET = -ROW_HEIGHT;
-const REF_STACK_ALIGN_OFFSET = -5;
 const CHAR_WIDTH = 6.4;
 const CHIP_PADDING = 18;
 const CHIP_ICON = 14;
@@ -95,7 +93,7 @@ function StashNode({ color }: { color?: number }) {
   return (
     <span
       role="img"
-      aria-label="Stash"
+      aria-label="暂存"
       className="flex items-center justify-center"
       style={{
         width: AVATAR_SIZE,
@@ -241,7 +239,7 @@ function GraphGutter({
         <span
           {...nodeData}
           className="absolute overflow-hidden rounded-full"
-          title={isStash ? 'Stash' : author.name}
+          title={isStash ? '暂存' : author.name}
           style={{
             left: nx - AVATAR_SIZE / 2,
             top: CY - AVATAR_SIZE / 2,
@@ -269,16 +267,21 @@ export interface RefGroup {
   tag: boolean;
   detachedHead: boolean;
   stash?: boolean;
+  stale?: boolean;
+  remoteNames?: string[];
+  tagLocal?: boolean;
+  tagRemotes?: string[];
 }
 
 const groupRank = (g: RefGroup, headBranch: string | null) =>
   g.detachedHead ? 0 : g.local ? (g.label === headBranch ? 1 : 2) : g.remote ? 3 : g.stash ? 5 : 4;
 
-export function groupRefs(refs: RefInfo[], headBranch: string | null = null): RefGroup[] {
+export function groupRefs(refs: RefInfo[], headBranch: string | null = null, staleRemoteRefs?: ReadonlySet<string>): RefGroup[] {
   const out: RefGroup[] = [];
   const index = new Map<string, number>();
+  const tags = new Map<string, RefGroup>();
   const hasLocal = refs.some((r) => r.kind === 'localBranch');
-  for (const ref of refs) {
+  for (const ref of [...refs].sort((a, b) => Number(b.kind === 'localBranch') - Number(a.kind === 'localBranch'))) {
     if (ref.kind === 'head') {
       if (!hasLocal) {
         out.push({ label: 'HEAD', primary: ref, local: false, remote: false, tag: false, detachedHead: true });
@@ -294,25 +297,40 @@ export function groupRefs(refs: RefInfo[], headBranch: string | null = null): Re
       }
     } else if (ref.kind === 'remoteBranch') {
       const base = ref.shorthand.split('/').slice(1).join('/') || ref.shorthand;
-      const i = index.get(base);
-      if (i !== undefined) {
-        out[i].remote = true;
+      const stale = staleRemoteRefs?.has(ref.name) ?? false;
+      // Only a live remote ref may share a chip with a local branch.
+      const local = out.find((group) => group.local && group.label === base);
+      if (local && !stale) {
+        local.remote = true;
+        (local.remoteNames ??= []).push(ref.shorthand);
       } else {
-        index.set(base, out.length);
-        out.push({ label: base, primary: ref, local: false, remote: true, tag: false, detachedHead: false });
+        out.push({ label: ref.shorthand, primary: ref, local: false, remote: true, tag: false, detachedHead: false, stale });
       }
     } else if (ref.kind === 'stash') {
       out.push({ label: ref.shorthand, primary: ref, local: false, remote: false, tag: false, detachedHead: false, stash: true });
-    } else {
-      out.push({ label: ref.shorthand, primary: ref, local: false, remote: false, tag: true, detachedHead: false });
+    } else if (ref.kind === 'tag' || ref.kind === 'remoteTag') {
+      let group = tags.get(ref.shorthand);
+      if (!group) {
+        group = { label: ref.shorthand, primary: ref, local: false, remote: false, tag: true,
+          detachedHead: false, tagLocal: false, tagRemotes: [] };
+        tags.set(ref.shorthand, group);
+        out.push(group);
+      }
+      if (ref.kind === 'tag') {
+        group.tagLocal = true;
+        group.primary = ref;
+      } else if (ref.remote && !group.tagRemotes!.includes(ref.remote)) {
+        group.tagRemotes!.push(ref.remote);
+      }
     }
   }
+  for (const group of tags.values()) group.tagRemotes!.sort();
   return out.sort((a, b) => groupRank(a, headBranch) - groupRank(b, headBranch));
 }
 
 export function estimateChipWidth(group: RefGroup, head: boolean): number {
   const icons = (group.local ? 1 : 0) + (group.remote ? 1 : 0) + (group.tag ? 1 : 0) + (group.stash ? 1 : 0) + (head || group.detachedHead ? 1 : 0);
-  return Math.round(group.label.length * CHAR_WIDTH + CHIP_PADDING + icons * CHIP_ICON);
+  return Math.round(group.label.length * CHAR_WIDTH + CHIP_PADDING + (icons + (group.tagRemotes?.length ? 1 : 0)) * CHIP_ICON);
 }
 
 function fitGroups(groups: RefGroup[], available: number, isHead: boolean): RefGroup[] {
@@ -341,43 +359,74 @@ function RefChip({
   onCheckoutRef,
   onRefMenu,
   onResetToRemote,
+  showTitle = true,
+  overlay = false,
+  active = false,
+  menuOpen = false,
+  refName,
 }: {
   group: RefGroup;
   head: boolean;
   worktree?: string;
   separated: boolean;
+  showTitle?: boolean;
+  overlay?: boolean;
+  active?: boolean;
+  menuOpen?: boolean;
+  refName?: string;
   color: number;
   onCheckoutRef: (ref: RefInfo) => void;
   onRefMenu: (event: React.MouseEvent, ref: RefInfo) => void;
   onResetToRemote: (ref: RefInfo) => void;
 }) {
-  const laneStyle = group.stash
+  const [hovered, setHovered] = useState(false);
+  const emphasized = !head && !group.stale && !group.stash && (active || (!menuOpen && hovered));
+  const tint = emphasized ? 0.24 : 0.16;
+  const tagSources = [...(group.tagLocal ? ['本地'] : []), ...(group.tagRemotes ?? [])].join('、');
+  const laneStyle = group.stale
+    ? { background: 'hsl(var(--muted) / 0.25)', borderColor: 'hsl(var(--muted-foreground) / 0.35)', color: 'hsl(var(--muted-foreground))' }
+    : group.stash
     ? undefined
     : head
       ? { background: laneColor(color), borderColor: laneColor(color), color: 'hsl(var(--background))' }
-      : { background: laneTint(color, 0.16), borderColor: laneTint(color, 0.45), color: laneColor(color) };
+      : { background: laneTint(color, tint), borderColor: laneTint(color, emphasized ? 0.65 : 0.45),
+          color: emphasized ? `color-mix(in srgb, ${laneColor(color)} 88%, hsl(var(--foreground)))` : laneColor(color) };
+  const chipStyle = overlay && !head
+    ? { ...laneStyle, background: group.stale
+      ? 'color-mix(in srgb, hsl(var(--muted)) 25%, hsl(var(--surface-overlay)))'
+      : group.stash ? 'hsl(var(--surface-raised))'
+      : `color-mix(in srgb, ${laneColor(color)} ${tint * 100}%, hsl(var(--surface-overlay)))` }
+    : laneStyle;
   return (
     <Badge
       tone="neutral"
-      data-lane-chip={group.stash ? undefined : color % 10}
-      style={laneStyle}
+      data-ref-name={refName}
+      data-ref-interactive
+      data-tag-sources={group.tag ? tagSources : undefined}
+      data-stale-remote-ref={group.stale ? group.primary.name : undefined}
+      data-lane-chip={group.stash || group.stale ? undefined : color % 10}
+      style={chipStyle}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
       className={cn(
-        'min-w-0 shrink whitespace-nowrap',
-        !group.tag && !group.stash && !head &&
-          'cursor-pointer hover:z-20 hover:shrink-0 hover:!bg-surface-overlay hover:shadow-soft',
+        'min-w-0 max-w-full shrink whitespace-nowrap transition-colors duration-[120ms]',
+        !group.tag && !group.stash && !head && 'cursor-pointer',
+        group.stale && 'border-dashed',
         group.stash && 'max-w-[11rem] cursor-pointer border-dashed hover:!bg-surface-overlay',
-        head && 'cursor-pointer shadow-soft hover:z-20 hover:shrink-0',
+        head && 'cursor-pointer shadow-soft',
       )}
-      title={
-        group.stash
-          ? `${group.label}\nStash — click the row to see its files, right-click to apply, pop or drop`
+      title={!showTitle ? undefined :
+        group.stale
+          ? `${group.primary.shorthand} · 过期的远程跟踪分支\n上次检查时远端分支已删除；右键可删除远程跟踪引用，不影响本地分支或远端仓库。`
+          : group.stash
+          ? `${group.label}\n暂存——单击此行查看文件，右键应用、弹出或丢弃`
           : group.tag || group.detachedHead
           ? group.detachedHead
-            ? 'HEAD is detached at this commit'
-            : group.label
+            ? 'HEAD 游离在该提交处'
+            : `${group.label} · ${tagSources}`
           : separated
-            ? `${group.primary.shorthand} — double-click to reset ${group.label} to it, right-click for actions`
-            : `${group.label}${group.local ? ' · local' : ''}${group.remote ? ' · origin' : ''}${worktree ? ` · in worktree ${worktree}` : ''} — ${worktree ? 'double-click to switch to that worktree' : group.local ? 'double-click to checkout' : `double-click to check out ${group.label} from it (fast-forwards the local branch when it is behind)`}, right-click for actions`
+            ? `${group.primary.shorthand}——双击将 ${group.primary.shorthand.split('/').slice(1).join('/')} 重置到此处，右键显示操作`
+            : `${group.label}${group.local ? ' · 本地' : ''}${group.remote ? ` · ${group.remoteNames?.join('、') ?? group.primary.shorthand}` : ''}${worktree ? ` · 位于工作树 ${worktree}` : ''}——${worktree ? '双击切换到该工作树' : group.local ? '双击检出' : `双击从此处检出 ${group.primary.shorthand.split('/').slice(1).join('/')}（本地分支落后时会快进）`}，右键显示操作`
       }
       onDoubleClick={(e) => {
         if (group.tag || group.detachedHead || group.stash) return;
@@ -398,7 +447,8 @@ function RefChip({
       <span className="truncate">{group.label}</span>
       {group.local && !worktree && <Monitor className="size-2.5 shrink-0" />}
       {worktree && <FolderTree className="size-2.5 shrink-0" />}
-      {group.remote && <Cloud className="size-2.5 shrink-0" />}
+      {group.remote && (group.stale ? <CloudOff className="size-2.5 shrink-0" /> : <Cloud className="size-2.5 shrink-0" />)}
+      {!!group.tagRemotes?.length && <Cloud className="size-2.5 shrink-0" />}
     </Badge>
   );
 }
@@ -417,6 +467,10 @@ function RefCell({
   headBranch = null,
   worktrees,
   resettableBranches,
+  staleRemoteRefs,
+  refMenuOpen = false,
+  activeRefName,
+  onCloseRefMenu,
   onCheckoutRef,
   onRefMenu,
   onResetToRemote,
@@ -428,12 +482,25 @@ function RefCell({
   width: number;
   worktrees?: ReadonlyMap<string, string>;
   resettableBranches?: ReadonlySet<string>;
+  staleRemoteRefs?: ReadonlySet<string>;
+  refMenuOpen?: boolean;
+  activeRefName?: string;
+  onCloseRefMenu?: () => void;
   onCheckoutRef: (ref: RefInfo) => void;
   onRefMenu: (event: React.MouseEvent, ref: RefInfo) => void;
   onResetToRemote: (ref: RefInfo) => void;
 }) {
   const [more, setMore] = useState(false);
-  const groups = groupRefs(refs, headBranch);
+  const panelOpen = more || refMenuOpen;
+  const cellRef = useRef<HTMLSpanElement>(null);
+  const [panelOffset, setPanelOffset] = useState({ sideOffset: -27, alignOffset: 0 });
+  useLayoutEffect(() => {
+    if (!panelOpen) return;
+    const cell = cellRef.current?.getBoundingClientRect();
+    const first = cellRef.current?.querySelector('[data-ref-name]')?.getBoundingClientRect();
+    if (cell && first) setPanelOffset({ sideOffset: first.top - cell.bottom, alignOffset: first.left - cell.left });
+  }, [panelOpen]);
+  const groups = groupRefs(refs, headBranch, staleRemoteRefs);
   const shown = fitGroups(groups, width - 8, isHead);
   const hidden = groups.slice(shown.length);
   const headOf = (list: RefGroup[]) => {
@@ -446,40 +513,38 @@ function RefCell({
       return head;
     });
   };
-  const chip = (group: RefGroup, head: boolean) => (
+  const chip = (group: RefGroup, head: boolean, inOverlay = false) => (
     <RefChip
       key={group.primary.name}
       group={group}
       head={head}
       worktree={group.local ? worktrees?.get(group.label) : undefined}
       color={color}
-      separated={group.remote && !group.local && (resettableBranches?.has(group.label) ?? false)}
+      separated={!group.stale && group.remote && !group.local && (resettableBranches?.has(group.primary.shorthand.split('/').slice(1).join('/')) ?? false)}
+      showTitle={group.tag ? inOverlay || !more : !more && !inOverlay}
+      overlay={inOverlay}
+      active={activeRefName === group.primary.name}
+      menuOpen={refMenuOpen}
+      refName={group.primary.name}
       onCheckoutRef={onCheckoutRef}
-      onRefMenu={onRefMenu}
+      onRefMenu={(event, ref) => {
+        setMore(false);
+        onRefMenu(event, ref);
+      }}
       onResetToRemote={onResetToRemote}
     />
   );
   const shownHeads = headOf(shown);
   const cell = (
-    <span className="-mr-2 flex h-full shrink-0 items-center gap-1" style={{ width }}>
+    <span ref={cellRef} className={cn('-mr-2 flex h-full shrink-0 items-center gap-1', hidden.length > 0 && panelOpen && '[&>[data-ref-name]]:invisible')} style={{ width }}>
       {shown.map((group, i) => chip(group, shownHeads[i]))}
       {hidden.length > 0 && (
         <Badge
-          role="button"
-          aria-label={`${hidden.length} more ${hidden.length === 1 ? 'ref' : 'refs'}`}
-          aria-expanded={more}
-          className="shrink-0 cursor-pointer hover:!bg-surface-overlay"
-          title={hidden.map((g) => g.label).join(', ')}
-          onClick={(e) => {
-            e.stopPropagation();
-            setMore(true);
-          }}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setMore(true);
-          }}
+          role="note"
+          data-ref-overflow
+          aria-label={`还有 ${hidden.length} 个引用`}
+          className="shrink-0 cursor-default"
+          title={more ? undefined : hidden.map((g) => g.label).join(', ')}
         >
           +{hidden.length}
         </Badge>
@@ -495,18 +560,29 @@ function RefCell({
   if (hidden.length === 0) return cell;
   const allHeads = headOf(groups);
   return (
-    <HoverCard open={more} onOpenChange={setMore} openDelay={200} closeDelay={150}>
+    <HoverCard open={panelOpen} onOpenChange={(open) => {
+      if (refMenuOpen) return;
+      setMore(open);
+    }} openDelay={200} closeDelay={150}>
       <HoverCardTrigger asChild>{cell}</HoverCardTrigger>
       <HoverCardContent
         side="bottom"
         align="start"
-        sideOffset={REF_STACK_SIDE_OFFSET}
-        alignOffset={REF_STACK_ALIGN_OFFSET}
+        sideOffset={panelOffset.sideOffset}
+        alignOffset={panelOffset.alignOffset}
+        avoidCollisions={false}
         data-more-refs
-        className="flex flex-col items-start gap-1 p-1"
+        onEscapeKeyDown={(event) => {
+          if (refMenuOpen) {
+            event.preventDefault();
+            onCloseRefMenu?.();
+          }
+        }}
+        style={{ animation: 'none', background: 'transparent', border: 0, boxShadow: 'none', padding: 0 }}
+        className="flex max-h-[min(24rem,70vh)] max-w-[min(32rem,calc(100vw-16px))] flex-col items-start gap-0 overflow-auto"
         {...stopRowGestures}
       >
-        {groups.map((group, i) => chip(group, allHeads[i]))}
+        {groups.map((group, i) => chip(group, allHeads[i], true))}
       </HoverCardContent>
     </HoverCard>
   );
@@ -517,6 +593,8 @@ interface Props {
   row: GraphRowData;
   gutterWidth: number;
   selected: boolean;
+  contextMenuOpen?: boolean;
+  activeRefName?: string;
   laneWidth?: number;
   columns?: GraphColumns;
   showTail?: boolean;
@@ -524,6 +602,9 @@ interface Props {
   headBranch?: string | null;
   worktrees?: ReadonlyMap<string, string>;
   resettableBranches?: ReadonlySet<string>;
+  staleRemoteRefs?: ReadonlySet<string>;
+  refMenuOpen?: boolean;
+  onCloseRefMenu?: () => void;
   onSelect: (oid: string, event: React.MouseEvent) => void;
   onContextMenu: (event: React.MouseEvent, commit: CommitInfo) => void;
   onCheckoutRef: (ref: RefInfo) => void;
@@ -536,6 +617,7 @@ export const CommitRow = memo(function CommitRow({
   row,
   gutterWidth,
   selected,
+  contextMenuOpen = false,
   laneWidth = LANE_WIDTH,
   columns = DEFAULT_GRAPH_COLUMNS,
   showTail = true,
@@ -543,6 +625,10 @@ export const CommitRow = memo(function CommitRow({
   headBranch = null,
   worktrees,
   resettableBranches,
+  staleRemoteRefs,
+  refMenuOpen,
+  activeRefName,
+  onCloseRefMenu,
   onSelect,
   onContextMenu,
   onCheckoutRef,
@@ -551,6 +637,7 @@ export const CommitRow = memo(function CommitRow({
 }: Props) {
   const isMergeCommit = commit.parents.length > 1;
   const isStash = commit.refs.some((ref) => ref.kind === 'stash');
+  const rowMenuOpen = contextMenuOpen && !refMenuOpen;
   const refCell = columns.refs ? (
     <RefCell
       refs={commit.refs}
@@ -560,6 +647,10 @@ export const CommitRow = memo(function CommitRow({
       width={REF_COL_WIDTH}
       worktrees={worktrees}
       resettableBranches={resettableBranches}
+      staleRemoteRefs={staleRemoteRefs}
+      refMenuOpen={refMenuOpen}
+      activeRefName={activeRefName}
+      onCloseRefMenu={onCloseRefMenu}
       onCheckoutRef={onCheckoutRef}
       onRefMenu={(e, ref) => onRefMenu(e, ref, commit)}
       onResetToRemote={(ref) => onResetToRemote(ref, commit)}
@@ -572,11 +663,26 @@ export const CommitRow = memo(function CommitRow({
       className={cn(
         'flex h-8 cursor-pointer select-none items-center gap-2 pr-4 text-sm transition-colors',
         columns.refs ? 'pl-1' : 'pl-4',
-        selected ? 'bg-primary/10' : 'hover:bg-surface-raised',
+        {
+          'bg-primary/10': selected && !rowMenuOpen,
+          'bg-surface-raised': rowMenuOpen,
+          'bg-transparent': refMenuOpen && !selected,
+          'hover:bg-surface-raised [&:has([data-ref-interactive]:hover)]:hover:bg-transparent':
+            !selected && !contextMenuOpen && !refMenuOpen,
+        },
         commit.isHead && 'font-medium',
       )}
-      onClick={(e) => onSelect(commit.oid, e)}
-      onContextMenu={(e) => onContextMenu(e, commit)}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('[data-ref-overflow]')) return;
+        onSelect(commit.oid, e);
+      }}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('[data-ref-overflow]')) {
+          e.preventDefault();
+          return;
+        }
+        onContextMenu(e, commit);
+      }}
     >
       {refCell}
       <GraphGutter
@@ -594,8 +700,8 @@ export const CommitRow = memo(function CommitRow({
       {columns.message ? (
         <>
           {isMergeCommit && <GitMerge className="size-3.5 shrink-0 text-faint" />}
-          <span className={cn('min-w-0 flex-1 truncate', isMergeCommit && !selected && 'text-muted')}>
-            {commit.summary || <span className="text-faint">(no message)</span>}
+          <span className={cn('min-w-0 flex-1 truncate text-[12px]', isMergeCommit && !selected && 'text-muted')}>
+            {commit.summary || <span className="text-faint">（无消息）</span>}
           </span>
         </>
       ) : null}
@@ -615,11 +721,11 @@ export const CommitRow = memo(function CommitRow({
           'w-14 shrink-0 rounded px-0.5 font-mono text-[11px] text-faint hover:bg-surface-raised hover:text-foreground',
           columns.message ? 'text-right' : 'text-left',
         )}
-        title="Copy full hash"
+        title="复制完整哈希"
         onClick={(e) => {
           e.stopPropagation();
           void navigator.clipboard.writeText(commit.oid);
-          toast.success('Commit hash copied');
+          toast.success('已复制提交哈希');
         }}
       >
         {commit.shortOid.slice(0, 7)}

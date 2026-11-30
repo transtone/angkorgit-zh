@@ -94,7 +94,7 @@ export function Inspector() {
         .catch((error) => {
           if (cancelled) return;
           const message = String((error as { message?: string }).message ?? error);
-          toast.error(`Could not load commit: ${message}`);
+          toast.error(`无法加载提交：${message}`);
           setCommitError(message);
         });
     }
@@ -121,17 +121,17 @@ export function Inspector() {
   const isStash = useRepo((s) => !compare && !!selectedOid && s.stashes.some((entry) => entry.oid === selectedOid));
 
   return (
-    <aside className="flex h-full flex-col bg-surface" aria-label="Inspector">
+    <aside className="flex h-full flex-col bg-surface" aria-label="检查器">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border-subtle px-2">
         <span className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">
-          {compare ? 'Compare' : commit || commitError ? (isStash ? 'Stash' : 'Commit') : 'Working copy'}
+          {compare ? '比较' : commit || commitError ? (isStash ? '暂存' : '提交') : '工作副本'}
         </span>
         <div className="ml-auto flex items-center gap-0.5">
-          <Hint label={fileFilterOpen ? 'Hide file filter' : 'Filter files'}>
+          <Hint label={fileFilterOpen ? '隐藏文件过滤' : '过滤文件'}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={fileFilterOpen ? 'Hide file filter' : 'Filter files'}
+              aria-label={fileFilterOpen ? '隐藏文件过滤' : '过滤文件'}
               aria-pressed={fileFilterOpen}
               className={cn(fileFilterOpen && 'bg-surface-raised text-foreground')}
               onClick={() => setFileFilterOpen(!fileFilterOpen)}
@@ -140,11 +140,11 @@ export function Inspector() {
             </Button>
           </Hint>
           <span className="mx-1 h-4 w-px bg-border-subtle" />
-          <Hint label="Flat list">
+          <Hint label="扁平列表">
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Flat file list"
+              aria-label="扁平文件列表"
               aria-pressed={fileView === 'list'}
               className={cn(fileView === 'list' && 'bg-surface-raised text-foreground')}
               onClick={() => setFileView('list')}
@@ -152,11 +152,11 @@ export function Inspector() {
               <List className="size-3.5" />
             </Button>
           </Hint>
-          <Hint label="Folder tree">
+          <Hint label="文件夹树">
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Folder tree"
+              aria-label="文件夹树"
               aria-pressed={fileView === 'tree'}
               className={cn(fileView === 'tree' && 'bg-surface-raised text-foreground')}
               onClick={() => setFileView('tree')}
@@ -164,11 +164,11 @@ export function Inspector() {
               <FolderTree className="size-3.5" />
             </Button>
           </Hint>
-          <Hint label={commit || commitError ? 'All files at this commit' : 'All files in the working copy'}>
+          <Hint label={commit || commitError ? '所选提交的全部文件' : '工作副本的全部文件'}>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="All files"
+              aria-label="全部文件"
               aria-pressed={fileView === 'all'}
               className={cn(fileView === 'all' && 'bg-surface-raised text-foreground')}
               onClick={() => setFileView('all')}
@@ -179,11 +179,11 @@ export function Inspector() {
           {(commit || commitError) && (
             <>
               <span className="mx-1 h-4 w-px bg-border-subtle" />
-              <Hint label="Back to working copy">
+              <Hint label="返回工作副本">
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="Back to working copy"
+                  aria-label="返回工作副本"
                   onClick={() => {
                     useUi.getState().closeCenterDiff();
                     useGraph.getState().select(null);
@@ -211,10 +211,10 @@ export function Inspector() {
         ) : commitError ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
             <p className="text-xs text-danger [overflow-wrap:anywhere]">
-              Could not load commit: {commitError}
+              无法加载提交：{commitError}
             </p>
             <Button variant="ghost" size="sm" onClick={retry}>
-              Retry
+              重试
             </Button>
           </div>
         ) : (

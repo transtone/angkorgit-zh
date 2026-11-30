@@ -1,0 +1,24 @@
+# 保护正则：命中这些模式的文本片段永不参与词库替换（每行一个 JavaScript 正则）
+# 例外：词条 source 本身包含保护模式时（如含 ~/.ssh 的长句），该词条不受保护拦截。
+https?://[^\s"')\]}<>]+
+\b[0-9a-f]{40}\b
+var\(--[a-zA-Z0-9-]+
+hsl\([^)]*\)
+\d+(\.\d+)?(px|rem|em|vh|vw|vmin|vmax|%|s|ms|deg|fr|ch)\b
+\bv?\d+\.\d+\.\d+\b
+[a-z][a-z0-9]*(-[a-z0-9]+)+
+# camelCase 标识符保护（避免 Close → 关闭 误伤 requestClose）
+[a-z]+[A-Z][a-zA-Z0-9]*
+@[a-z0-9][a-z0-9._-]*/[a-zA-Z0-9._/-]+
+[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}
+sk-[A-Za-z0-9]+
+ssh-(ed25519|rsa|ecdsa) [A-Za-z0-9+/=]+
+git@[a-z0-9.-]+:[A-Za-z0-9._/-]+
+~\/[A-Za-z0-9_./*]+
+refs/[A-Za-z0-9_./*-]+
+origin/[A-Za-z0-9_./*-]+
+upstream/[A-Za-z0-9_./*-]+
+#\d+
+# 译文回扫抑制（t6 合并回归追加）：全角括号/斜杠比例式译文不含 CJK 汉字，待译扫描会误收为待译串
+Windows（PowerShell）
+n / m

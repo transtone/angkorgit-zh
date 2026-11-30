@@ -79,7 +79,7 @@ async function applyTransition(
   switch (entry.kind) {
     case 'commit':
     case 'reword': {
-      if (!to.headOid) throw new Error('nothing to reset to');
+      if (!to.headOid) throw new Error('没有可重置的目标');
       await ipc.reset(path, to.headOid, 'soft');
       return;
     }
@@ -88,9 +88,9 @@ async function applyTransition(
     case 'rebase':
     case 'reset':
     case 'revert': {
-      if (!to.headOid) throw new Error('nothing to reset to');
+      if (!to.headOid) throw new Error('没有可重置的目标');
       if (!(await treeIsClean(path))) {
-        throw new Error('working tree has uncommitted changes — commit or stash them first');
+        throw new Error('工作区有未提交的更改——请先提交或暂存');
       }
       await ipc.reset(path, to.headOid, 'hard');
       return;
@@ -171,24 +171,24 @@ export const useUndo = create<UndoState>((set, get) => ({
     try {
       if (HEAD_KINDS.has(entry.kind) && !(await headMatches(path, entry.after))) {
         pop();
-        toast.warning(`Can't undo "${entry.label}" — the repository has changed since`);
+        toast.warning(`无法撤销“${entry.label}”——仓库此后已发生变化`);
         return false;
       }
       if (entry.kind === 'branchCreate') {
         const expected = entry.extra.oid || entry.before.headOid;
         if (!(await branchTipMatches(path, entry.extra.branch, expected))) {
           pop();
-          toast.warning(`Can't undo "${entry.label}" — the branch has moved since`);
+          toast.warning(`无法撤销“${entry.label}”——分支此后已移动`);
           return false;
         }
       }
       await applyTransition(entry, entry.after, entry.before, 'undo');
       pop();
       set((s) => ({ redoStack: [...s.redoStack, entry] }));
-      toast.success(`Undid: ${entry.label}`);
+      toast.success(`已撤销：${entry.label}`);
       return true;
     } catch (error) {
-      toastActionError('Undo failed', error);
+      toastActionError('撤销失败', error);
       return false;
     }
   },
@@ -202,23 +202,23 @@ export const useUndo = create<UndoState>((set, get) => ({
     try {
       if (HEAD_KINDS.has(entry.kind) && !(await headMatches(path, entry.before))) {
         pop();
-        toast.warning(`Can't redo "${entry.label}" — the repository has changed since`);
+        toast.warning(`无法重做“${entry.label}”——仓库此后已发生变化`);
         return false;
       }
       if (entry.kind === 'branchDelete') {
         if (!(await branchTipMatches(path, entry.extra.branch, entry.extra.oid || null))) {
           pop();
-          toast.warning(`Can't redo "${entry.label}" — the branch has moved since`);
+          toast.warning(`无法重做“${entry.label}”——分支此后已移动`);
           return false;
         }
       }
       await applyTransition(entry, entry.before, entry.after, 'redo');
       pop();
       set((s) => ({ undoStack: [...s.undoStack, entry] }));
-      toast.success(`Redid: ${entry.label}`);
+      toast.success(`已重做：${entry.label}`);
       return true;
     } catch (error) {
-      toastActionError('Redo failed', error);
+      toastActionError('重做失败', error);
       return false;
     }
   },

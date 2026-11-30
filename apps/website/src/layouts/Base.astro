@@ -21,7 +21,7 @@ const jsonLd = {
   alternateName: SITE.alternateNames,
   url: baseUrl.toString(),
   applicationCategory: 'DeveloperApplication',
-  applicationSubCategory: 'Git client',
+  applicationSubCategory: 'Git 客户端',
   operatingSystem: 'macOS, Windows, Linux',
   description,
   softwareVersion: SITE.latestVersion,
@@ -31,7 +31,7 @@ const jsonLd = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   publisher: {
     '@type': 'Organization',
-    name: 'AngKorGit contributors',
+    name: 'AngKorGit 贡献者',
     logo: new URL(import.meta.env.BASE_URL + 'icon.png', Astro.site).toString(),
   },
   image: ogImage,
@@ -153,7 +153,7 @@ const websiteLd = {
       href="#main"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
     >
-      Skip to content
+      跳到内容
     </a>
     <slot />
     <Splash />

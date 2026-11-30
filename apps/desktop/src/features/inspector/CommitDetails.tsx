@@ -1,5 +1,6 @@
 import { toastActionError } from '../../components/actionError';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { groupRefs } from '@/features/graph/GraphRow';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { toast } from 'sonner';
 import {
@@ -86,7 +87,7 @@ const entryPath = (entry: AllFilesEntry<CommitFileInfo>) => entry.path;
 type ChangeKind = CommitFileInfo['status'];
 
 const VIRTUAL_FILE_THRESHOLD = 200;
-const FILE_ROW_HEIGHT = 34;
+const FILE_ROW_HEIGHT = 28;
 
 
 function ChangeFilter({
@@ -98,22 +99,22 @@ function ChangeFilter({
   value: ChangeKind | null;
   onChange: (kind: ChangeKind | null) => void;
 }) {
-  if (diffs.length === 0) return <>No changes</>;
+  if (diffs.length === 0) return <>无更改</>;
   const order: ChangeKind[] = ['modified', 'new', 'deleted', 'renamed'];
   const parts = order
     .map((status) => ({ status, count: diffs.filter((d) => d.status === status).length }))
     .filter((p) => p.count > 0);
   const token = 'flex h-5 items-center gap-1 rounded px-1 tabular-nums transition-colors hover:bg-surface-raised';
   return (
-    <span className="flex items-center gap-0.5 whitespace-nowrap" role="group" aria-label="Filter files by kind of change">
+    <span className="flex items-center gap-0.5 whitespace-nowrap" role="group" aria-label="按变更类型筛选文件">
       <button
         type="button"
         aria-pressed={value === null}
-        title="Show every file"
+        title="显示全部变更"
         className={cn(token, value === null ? 'bg-surface-raised font-medium text-foreground' : 'text-muted')}
         onClick={() => onChange(null)}
       >
-        All
+        全部
       </button>
       {parts.map(({ status, count }) => (
         <button
@@ -121,7 +122,7 @@ function ChangeFilter({
           type="button"
           aria-pressed={value === status}
           aria-label={`${count} ${statusMeta[status].label}`}
-          title={value === status ? 'Show every file' : `Show only ${statusMeta[status].label} files`}
+          title={value === status ? '显示全部文件' : `仅显示${statusMeta[status].label}`}
           className={cn(
             token,
             statusMeta[status].className,
@@ -183,7 +184,7 @@ function VirtualFileRows({
 function CompareRow({ label, commit }: { label: string; commit: CommitInfo | null }) {
   return (
     <div className="flex min-w-0 items-center gap-2 py-1 text-xs" data-compare-row={label.toLowerCase()}>
-      <span className="w-9 shrink-0 text-faint">{label}</span>
+      <span className="w-9 shrink-0 text-faint">{label === 'From' ? '起点' : '终点'}</span>
       {commit ? (
         <>
           <Badge tone="neutral" className="shrink-0 font-mono">
@@ -195,7 +196,7 @@ function CompareRow({ label, commit }: { label: string; commit: CommitInfo | nul
           <span className="ml-auto shrink-0 text-faint">{timeAgo(commit.author.time)}</span>
         </>
       ) : (
-        <span className="text-faint">Loading…</span>
+        <span className="text-faint">正在加载…</span>
       )}
     </div>
   );
@@ -205,12 +206,12 @@ function CompareHeader({ from, to }: { from: CommitInfo | null; to: CommitInfo }
   return (
     <div data-compare-header className="border-b border-border-subtle px-4 pb-3 pt-3">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Changes between two commits</h2>
-        <Hint label="Swap the direction">
+        <h2 className="text-sm font-semibold text-foreground">两次提交之间的更改</h2>
+        <Hint label="交换比较方向">
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Swap the compared commits"
+            aria-label="交换比较的提交"
             disabled={!from}
             onClick={() => {
               if (from) useGraph.getState().setCompare({ from: to.oid, to: from.oid });
@@ -418,10 +419,10 @@ export function CommitDetails({
     if (!canSave) return;
     if (pushed) {
       const ok = await confirmDialog({
-        title: 'Rewrite a pushed commit?',
+        title: '重写已推送的提交？',
         description:
-          'This commit is already on a remote. Saving rewrites it and every commit after it on this branch, so the next push has to be a force push, and anyone who pulled the branch will need to reset to the new history.',
-        confirmLabel: 'Rewrite commit',
+          '该提交已存在于远端。保存将重写该提交及其在此分支上的后续所有提交，因此下一次推送必须为强制推送，并且任何已拉取该分支的人都需要重置到新历史。',
+        confirmLabel: '重写提交',
         destructive: true,
       });
       if (!ok) return;
@@ -432,16 +433,16 @@ export function CommitDetails({
       const newOid = await useUndo.getState().tracked({
         path: repoPath,
         kind: 'reword',
-        label: 'edit commit message',
+        label: '编辑提交消息',
         action: () => ipc.reword(repoPath, commit.oid, draft),
       });
       setEditing(false);
-      toast.success('Commit message updated');
+      toast.success('提交消息已更新');
       await refresh();
       await reloadGraph(repoPath);
       select(newOid);
     } catch (error) {
-      toastActionError('Could not update the message', error);
+      toastActionError('无法更新提交消息', error);
     } finally {
       setSaving(false);
     }
@@ -453,7 +454,7 @@ export function CommitDetails({
       return;
     }
     if (!aiConfigured()) {
-      toast.info('Configure an AI provider in Settings first');
+      toast.info('请先在设置中配置 AI 提供方');
       return;
     }
     const run = ++messageAiRunRef.current;
@@ -464,7 +465,7 @@ export function CommitDetails({
       if (!stillRunning()) return;
       const patch = patchTextOfAll(fullDiffs);
       if (!patch.trim()) {
-        toast.info('This commit has no text changes to describe');
+        toast.info('此次提交没有可用于生成消息的文本更改');
         return;
       }
       const generated = await aiCapabilities.generateCommitMessage(getAiProvider(), patch, {
@@ -473,13 +474,13 @@ export function CommitDetails({
       });
       if (!stillRunning()) return;
       if (!generated.trim()) {
-        toast.error('The AI provider returned an empty answer — try again or check the model in Settings');
+        toast.error('AI 提供方返回了空回答——请重试或检查设置中的模型');
         return;
       }
       setDraft(generated);
     } catch (error) {
       if (stillRunning()) {
-        toast.error(`AI request failed: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+        toast.error(`AI 请求失败：${(error as { message?: string } | null)?.message ?? String(error)}`);
       }
     } finally {
       if (stillRunning()) setMessageAiBusy(false);
@@ -516,12 +517,15 @@ export function CommitDetails({
   const wantFirstFile = useRef(false);
   useEffect(() => {
     if (inspectorFocusSeq === focusRequests.inspectorConsumed) return;
+    if (focusRequests.inspectorTarget !== commit.oid) return;
+    const el = filesRef.current;
+    if (!el) return;
     focusRequests.inspectorConsumed = inspectorFocusSeq;
-    filesRef.current?.focus();
+    el.focus();
     if (activeIndex >= 0) return;
     if (!loading && shownDiffs.length > 0) openFileAt(0);
     else wantFirstFile.current = true;
-  }, [inspectorFocusSeq, activeIndex, loading, shownDiffs, openFileAt]);
+  }, [inspectorFocusSeq, commit.oid, activeIndex, loading, shownDiffs, openFileAt]);
   useEffect(() => {
     if (!wantFirstFile.current || loading || shownDiffs.length === 0) return;
     wantFirstFile.current = false;
@@ -576,13 +580,13 @@ export function CommitDetails({
       await refreshStatus();
       toast.success(
         files.length === 1
-          ? `Applied ${basename(files[0])} from the stash`
-          : `Applied ${files.length} files from the stash`,
-        { description: 'The stash itself is unchanged.' },
+          ? `已从暂存中应用 ${basename(files[0])}`
+          : `已从暂存中应用 ${files.length} 个文件`,
+        { description: '暂存本身保持不变。' },
       );
       setPicked(new Set());
     } catch (error) {
-      toastActionError('Apply failed', error);
+      toastActionError('应用失败', error);
     }
   };
 
@@ -595,7 +599,7 @@ export function CommitDetails({
         <div
           data-active-file={active || undefined}
           className={cn(
-            'group flex w-full items-center gap-2 rounded-md py-1.5 pl-2 pr-3 text-left text-xs transition-colors',
+            'group flex h-7 w-full items-center gap-2 rounded-md pl-2 pr-3 text-left text-xs transition-colors [&_[data-change-mark]]:size-3.5',
             active ? 'bg-primary/10 text-foreground' : 'hover:bg-surface-raised',
             stash && picked.has(diff.path) && !active && 'bg-primary/5',
           )}
@@ -614,8 +618,9 @@ export function CommitDetails({
         >
         {stash && (
           <Checkbox
+            className="size-[13px] [&_svg]:size-2.5"
             checked={picked.has(diff.path)}
-            aria-label={`Select ${diff.path} to apply`}
+            aria-label={`选择 ${diff.path} 以应用`}
             onCheckedChange={() => togglePick(diff.path, false)}
             onClick={(e) => {
               e.stopPropagation();
@@ -651,8 +656,8 @@ export function CommitDetails({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`Apply ${diff.path} from the stash`}
-            className="-my-1 -mr-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+            aria-label={`从暂存中应用 ${diff.path}`}
+            className="-mr-1 size-6 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
             onClick={() => void restoreFromStash([diff.path])}
           >
             <ArchiveRestore className="size-3.5 text-primary" />
@@ -671,7 +676,7 @@ export function CommitDetails({
           data-active-file={active || undefined}
           data-unchanged-file
           className={cn(
-            'group flex w-full items-center gap-2 rounded-md py-1.5 pl-2 pr-3 text-left text-xs transition-colors',
+            'group flex h-7 w-full items-center gap-2 rounded-md pl-2 pr-3 text-left text-xs transition-colors',
             active ? 'bg-primary/10 text-foreground' : 'text-muted hover:bg-surface-raised',
           )}
           style={fileTree && depth !== undefined ? { paddingLeft: treeIndent(depth) } : undefined}
@@ -680,7 +685,7 @@ export function CommitDetails({
             setFileMenu({ x: e.clientX, y: e.clientY, path: file, oid: commit.oid, deleted: false, changed: false });
           }}
         >
-          {stash && <span className="size-4 shrink-0" />}
+          {stash && <span className="size-[13px] shrink-0" />}
           <button
             className="flex min-w-0 flex-1 items-center gap-2 text-left"
             onClick={() => {
@@ -708,7 +713,7 @@ export function CommitDetails({
       return;
     }
     if (!aiConfigured()) {
-      toast.info('Configure an AI provider in Settings first');
+      toast.info('请先在设置中配置 AI 提供方');
       return;
     }
     const run = useAiWork.getState().startExplain(key);
@@ -718,7 +723,7 @@ export function CommitDetails({
       if (!stillRunning()) return;
       const patch = patchTextOfAll(fullDiffs);
       if (!patch.trim()) {
-        toast.info('This commit has no text changes to send');
+        toast.info('此次提交没有可发送的文本更改');
         return;
       }
       const context = { oid: commit.oid, summary: commit.summary, files: fullDiffs.map((d) => d.path) };
@@ -726,7 +731,7 @@ export function CommitDetails({
       if (kind === 'review') {
         const projectInstructions = await ipc.readFile(repoPath, PROJECT_REVIEW_FILE).catch((error) => {
           if (stillRunning() && (error as { code?: string } | null)?.code !== 'not_found') {
-            toast.warning(`Could not read ${PROJECT_REVIEW_FILE} — reviewing without project conventions`);
+            toast.warning(`无法读取 ${PROJECT_REVIEW_FILE}——不按项目约定审查`);
           }
           return '';
         });
@@ -740,13 +745,13 @@ export function CommitDetails({
       }
       if (!stillRunning()) return;
       if (!text) {
-        toast.error('The AI provider returned an empty answer — try again or check the model in Settings');
+        toast.error('AI 提供方返回了空回答——请重试或检查设置中的模型');
         return;
       }
       useAiWork.getState().setExplain(key, text);
     } catch (error) {
       if (stillRunning()) {
-        toast.error(`AI request failed: ${(error as { message?: string } | null)?.message ?? String(error)}`);
+        toast.error(`AI 请求失败：${(error as { message?: string } | null)?.message ?? String(error)}`);
       }
     } finally {
       useAiWork.getState().endExplain(key, run);
@@ -779,19 +784,19 @@ export function CommitDetails({
                     draftBodyRef.current?.focus();
                   }
                 }}
-                placeholder="Summary"
-                aria-label="Commit summary"
+                placeholder="摘要"
+                aria-label="提交摘要"
                 rows={1}
                 autoCapitalize="off"
                 spellCheck
                 readOnly={messageAiBusy}
                 className="min-h-9 resize-none overflow-hidden rounded-none border-0 bg-transparent py-2 pl-3 pr-9 text-sm font-medium leading-snug text-foreground shadow-none placeholder:font-normal placeholder:text-faint focus-visible:border-0 focus-visible:ring-0"
               />
-              <Hint label={messageAiBusy ? 'Stop generating' : 'Generate message with AI'}>
+              <Hint label={messageAiBusy ? '停止生成' : '用 AI 生成消息'}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={messageAiBusy ? 'Stop generating the commit message' : 'Generate commit message with AI'}
+                  aria-label={messageAiBusy ? '停止生成提交消息' : '用 AI 生成提交消息'}
                   className="absolute right-1.5 top-1.5"
                   disabled={saving}
                   onClick={() => void generateDraftMessage()}
@@ -815,8 +820,8 @@ export function CommitDetails({
                   draftSummaryRef.current?.focus();
                 }
               }}
-              placeholder="Description"
-              aria-label="Commit description"
+              placeholder="提交说明"
+              aria-label="提交说明"
               readOnly={messageAiBusy}
               autoCapitalize="off"
               spellCheck
@@ -825,21 +830,21 @@ export function CommitDetails({
               className="min-h-[72px] resize-none rounded-none border-0 bg-transparent px-3 py-2 text-xs leading-relaxed text-foreground shadow-none focus-visible:border-0 focus-visible:ring-0"
             />
             <div className="flex items-center justify-between gap-2 border-t border-border-subtle px-2 py-1.5">
-              <span className="text-[11px] text-faint">{isMac ? '⌘⏎' : 'Ctrl+⏎'} to save · Esc to cancel</span>
+              <span className="text-[11px] text-faint">{isMac ? '⌘⏎' : 'Ctrl+⏎'} 保存 · Esc 取消</span>
               <span className="flex items-center gap-1.5">
                 <Button variant="ghost" size="sm" onClick={cancelEditing} disabled={saving}>
-                  Cancel
+                  取消
                 </Button>
                 <Button size="sm" onClick={() => void saveMessage()} disabled={!canSave}>
-                  {saving ? 'Saving…' : 'Save message'}
+                  {saving ? '保存中…' : '保存消息'}
                 </Button>
               </span>
             </div>
             <div
               role="separator"
               aria-orientation="horizontal"
-              aria-label="Resize description"
-              title="Drag to resize · double-click to reset"
+              aria-label="调整描述高度"
+              title="拖动调整大小 · 双击重置"
               onMouseDown={startDescResize}
               onDoubleClick={() => setDescHeight(null)}
               className="group/handle flex h-3 cursor-row-resize items-center justify-center"
@@ -865,13 +870,13 @@ export function CommitDetails({
               {commit.summary}
             </h2>
             {!stash && (
-              <Hint label={pushed ? 'Edit the commit message (already pushed, the next push must be forced)' : 'Edit the commit message'}>
+              <Hint label={pushed ? '编辑提交信息（已推送，下次必须强制推送）' : '编辑提交消息'}>
                 <span className="-mt-1 inline-flex shrink-0">
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     className="text-muted"
-                    aria-label="Edit commit message"
+                    aria-label="编辑提交消息"
                     disabled={!canReword}
                     onClick={startEditing}
                   >
@@ -901,7 +906,7 @@ export function CommitDetails({
                 onClick={() => setBodyExpanded((v) => !v)}
               >
                 {bodyExpanded ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-                {bodyExpanded ? 'Show less' : 'Show full message'}
+                {bodyExpanded ? '收起' : '显示完整消息'}
               </button>
             )}
           </div>
@@ -914,16 +919,16 @@ export function CommitDetails({
               <span className="truncate text-xs font-medium text-foreground">{commit.author.name}</span>
               <span className="truncate text-[11px] text-faint" title={formatDate(commit.author.time)}>
                 {timeAgo(commit.author.time)} · {formatDate(commit.author.time)}
-                {commit.committer.email !== commit.author.email && ` · committed by ${commit.committer.name}`}
+                {commit.committer.email !== commit.author.email && ` · 由 ${commit.committer.name} 提交`}
               </span>
             </span>
-            <Hint label="Copy full hash">
+            <Hint label="复制完整哈希">
               <button
                 className="flex h-6 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-1.5 font-mono text-[11px] text-muted hover:text-foreground"
-                aria-label="Copy commit hash"
+                aria-label="复制提交哈希"
                 onClick={() => {
                   void navigator.clipboard.writeText(commit.oid);
-                  toast.success('Commit hash copied');
+                  toast.success('已复制提交哈希');
                 }}
               >
                 {commit.shortOid} <Copy className="size-2.5" />
@@ -933,14 +938,14 @@ export function CommitDetails({
           {(commit.parents.length > 0 || commit.refs.length > 0) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border-subtle pt-2">
               {commit.parents.length > 0 && (
-                <span className="text-[11px] text-faint">{commit.parents.length > 1 ? 'Parents' : 'Parent'}</span>
+                <span className="text-[11px] text-faint">{commit.parents.length > 1 ? '父提交' : '父提交'}</span>
               )}
               {commit.parents.map((parent) => (
                 <button
                   key={parent}
                   className="flex h-5 items-center rounded border border-border-subtle bg-surface px-1.5 font-mono text-[10px] text-muted hover:text-foreground"
                   onClick={() => select(parent)}
-                  title="Show this commit"
+                  title="显示此提交"
                 >
                   {parent.slice(0, 7)}
                 </button>
@@ -948,16 +953,23 @@ export function CommitDetails({
               {commit.refs.length > 0 && commit.parents.length > 0 && (
                 <span className="mx-0.5 h-3 w-px bg-border-subtle" />
               )}
-              {commit.refs.map((ref) => (
+              {commit.refs.filter((ref) => ref.kind !== 'tag' && ref.kind !== 'remoteTag').map((ref) => (
                 <Badge
                   key={ref.name}
-                  tone={ref.kind === 'tag' ? 'primary' : ref.kind === 'remoteBranch' ? 'info' : 'success'}
+                  tone={ref.kind === 'remoteBranch' ? 'info' : 'success'}
                   className="max-w-48"
                 >
-                  {ref.kind === 'tag' && <TagIcon className="size-2.5 shrink-0" />}
                   {ref.kind === 'remoteBranch' && <Cloud className="size-2.5 shrink-0" />}
                   {(ref.kind === 'localBranch' || ref.kind === 'head') && <Monitor className="size-2.5 shrink-0" />}
                   <span className="truncate">{ref.shorthand}</span>
+                </Badge>
+              ))}
+              {groupRefs(commit.refs.filter((ref) => ref.kind === 'tag' || ref.kind === 'remoteTag')).map((group) => (
+                <Badge key={group.primary.name} tone="primary" className="max-w-48"
+                  title={[...(group.tagLocal ? ['本地'] : []), ...(group.tagRemotes ?? [])].join('、')}>
+                  <TagIcon className="size-2.5 shrink-0" />
+                  <span className="truncate">{group.label}</span>
+                  {!!group.tagRemotes?.length && <Cloud className="size-2.5 shrink-0" />}
                 </Badge>
               ))}
             </div>
@@ -975,12 +987,12 @@ export function CommitDetails({
               {aiBusy ? (
                 <>
                   <Logo size={14} animated="loop" className="logo-draw-loop" />
-                  Stop explaining
+                  停止解释
                 </>
               ) : (
                 <>
                   <Sparkles className="text-primary" />
-                  Explain with AI
+                  用 AI 解释
                 </>
               )}
             </Button>
@@ -995,19 +1007,19 @@ export function CommitDetails({
                 {reviewBusy ? (
                   <>
                     <Logo size={14} animated="loop" className="logo-draw-loop" />
-                    Stop reviewing
+                    停止审查
                   </>
                 ) : (
                   <>
                     <SearchCheck className="text-primary" />
-                    Review with AI
+                    用 AI 审查
                   </>
                 )}
               </Button>
             )}
         </div>
         <AiResultPanel
-          title="AI explanation"
+          title="AI 解释"
           icon={<Sparkles className="size-3.5" />}
           busy={aiBusy}
           waitMessages={EXPLAIN_WAIT_MESSAGES}
@@ -1018,7 +1030,7 @@ export function CommitDetails({
           bodyClassName="max-h-72"
         />
         <AiResultPanel
-          title="AI review"
+          title="AI 审查"
           icon={<SearchCheck className="size-3.5" />}
           busy={reviewBusy}
           waitMessages={REVIEW_WAIT_MESSAGES}
@@ -1034,13 +1046,13 @@ export function CommitDetails({
       <div
         ref={filesRef}
         tabIndex={0}
-        aria-label="Commit files"
+        aria-label="提交文件"
         onKeyDown={onFilesKeyDown}
         className="rounded-md p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
       >
         <p className="mb-1 flex items-center justify-between gap-2 border-b border-border-subtle px-2 pb-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">
           <span className="shrink-0">
-            Files
+            文件
             {!loading && !error && (
               <span className="ml-1 text-faint">
                 {allMode && tree ? (
@@ -1065,7 +1077,7 @@ export function CommitDetails({
             )}
           </span>
           <span className="flex min-w-0 items-center gap-1 text-[11px] font-normal normal-case tracking-normal">
-            {loading ? 'Loading…' : error ? '' : <ChangeFilter diffs={diffs} value={kindFilter} onChange={setKindFilter} />}
+            {loading ? '加载中…' : error ? '' : <ChangeFilter diffs={diffs} value={kindFilter} onChange={setKindFilter} />}
             {fileTree && !loading && !error && (
               <FileTreeFoldButton state={foldState} onFold={(mode) => setFold((f) => nextFold(f, mode))} />
             )}
@@ -1076,7 +1088,7 @@ export function CommitDetails({
             {picked.size === 0 ? (
               <>
                 <span className="min-w-0 flex-1 text-faint">
-                  This is a stash. Tick files to apply only those to the working copy.
+                  这是一个暂存。勾选文件即可只将这些文件应用到工作副本。
                 </span>
                 <Button
                   variant="ghost"
@@ -1084,7 +1096,7 @@ export function CommitDetails({
                   className="h-6 shrink-0 px-2 text-[11px]"
                   onClick={() => setPicked(new Set(shownDiffs.map((d) => d.path)))}
                 >
-                  Select all
+                  全选
                 </Button>
               </>
             ) : (
@@ -1098,14 +1110,14 @@ export function CommitDetails({
                   className="h-6 shrink-0 px-2 text-[11px]"
                   onClick={() => setPicked(new Set())}
                 >
-                  Clear
+                  清除
                 </Button>
                 <Button
                   size="sm"
                   className="h-6 shrink-0 px-2 text-[11px]"
                   onClick={() => void restoreFromStash([...picked])}
                 >
-                  <ArchiveRestore className="size-3" /> Apply {picked.size} {picked.size === 1 ? 'file' : 'files'}
+                  <ArchiveRestore className="size-3" /> 应用 {picked.size} 个文件
                 </Button>
               </>
             )}
@@ -1118,7 +1130,7 @@ export function CommitDetails({
               onChange={setFileQuery}
               onClose={() => useUi.getState().setFileFilterOpen(false)}
             focusSeq={fileFilterFocusSeq}
-              placeholder="Filter files…"
+              placeholder="过滤文件…"
             />
           </div>
         )}
@@ -1131,10 +1143,10 @@ export function CommitDetails({
         ) : error ? (
           <div className="flex items-center gap-2 px-2 py-1.5">
             <span className="min-w-0 flex-1 text-xs text-danger [overflow-wrap:anywhere]">
-              Could not load changes: {error}
+              无法加载更改：{error}
             </span>
             <Button variant="ghost" size="sm" className="shrink-0" onClick={onRetry}>
-              Retry
+              重试
             </Button>
           </div>
         ) : allMode ? (
@@ -1144,7 +1156,7 @@ export function CommitDetails({
                 Could not list the files: {treeError}
               </span>
               <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setTreeSeq((n) => n + 1)}>
-                Retry
+                重试
               </Button>
             </div>
           ) : tree === null ? (
@@ -1155,12 +1167,12 @@ export function CommitDetails({
             </div>
           ) : shownEntries.length === 0 ? (
             filtering ? (
-              <p className="px-2 py-1.5 text-xs text-faint">No files match the filter.</p>
+              <p className="px-2 py-1.5 text-xs text-faint">没有文件符合过滤条件。</p>
             ) : (
               <PaneEmpty
                 icon={<FileText />}
-                title="No files"
-                description="This commit did not change any files."
+                title="没有文件"
+                description="此提交没有改动任何文件。"
               />
             )
           ) : (
@@ -1174,7 +1186,7 @@ export function CommitDetails({
             />
           )
         ) : shownDiffs.length === 0 && filtering ? (
-          <p className="px-2 py-1.5 text-xs text-faint">No files match the filter.</p>
+          <p className="px-2 py-1.5 text-xs text-faint">没有匹配过滤条件的文件。</p>
         ) : fileTree ? (
           <FileTree items={shownDiffs} pathOf={diffPath} renderFile={renderDiffRow} fold={fold} onFoldState={setFoldState} />
         ) : shownDiffs.length > VIRTUAL_FILE_THRESHOLD ? (
@@ -1193,11 +1205,11 @@ export function CommitDetails({
             {stash && fileMenu.changed && (
               <>
                 <DropdownMenuItem onClick={() => void restoreFromStash([fileMenu.path])}>
-                  <ArchiveRestore /> Apply this file to the working copy
+                  <ArchiveRestore /> 将此文件应用到工作副本
                 </DropdownMenuItem>
                 {picked.size > 1 && picked.has(fileMenu.path) && (
                   <DropdownMenuItem onClick={() => void restoreFromStash([...picked])}>
-                    <ArchiveRestore /> Apply {picked.size} selected files
+                    <ArchiveRestore /> 应用选中的 {picked.size} 个文件
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -1207,24 +1219,24 @@ export function CommitDetails({
               disabled={fileMenu.deleted}
               onClick={() => useUi.getState().openEditor(fileMenu.path)}
             >
-              <Pencil /> Edit file
+              <Pencil /> 编辑文件
             </DropdownMenuItem>
             {editor && (
               <DropdownMenuItem
                 disabled={fileMenu.deleted}
                 onClick={() => void openInEditor(editor.id, `${repoPath}/${fileMenu.path}`)}
               >
-                <Code /> Open in {editor.label}
+                <Code /> 在 {editor.label} 中打开
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => useUi.getState().openFileHistory(fileMenu.path)}>
-              <History /> File history
+              <History /> 文件历史
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={fileMenu.deleted}
               onClick={() => useUi.getState().openBlame(fileMenu.path, fileMenu.oid)}
             >
-              <UserRoundSearch /> Blame at this commit
+              <UserRoundSearch /> 在此提交上溯源
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={fileMenu.deleted}
@@ -1232,11 +1244,11 @@ export function CommitDetails({
                 void ipc
                   .openPath(`${repoPath}/${fileMenu.path}`)
                   .catch((error) =>
-                    toast.error(`Could not open the file: ${(error as { message?: string }).message ?? error}`),
+                    toast.error(`无法打开文件：${(error as { message?: string }).message ?? error}`),
                   )
               }
             >
-              <ExternalLink /> Open in external app
+              <ExternalLink /> 在外部应用中打开
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={fileMenu.deleted}
@@ -1244,27 +1256,27 @@ export function CommitDetails({
                 void ipc
                   .revealPath(`${repoPath}/${fileMenu.path}`)
                   .catch((error) =>
-                    toast.error(`Could not reveal the file: ${(error as { message?: string }).message ?? error}`),
+                    toast.error(`无法显示文件位置：${(error as { message?: string }).message ?? error}`),
                   )
               }
             >
-              <FolderOpen /> {isMac ? 'Show in Finder' : 'Show in file manager'}
+              <FolderOpen /> {isMac ? '在 Finder 中显示' : '在文件管理器中显示'}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(fileMenu.path);
-                toast.success('Path copied');
+                toast.success('路径已复制');
               }}
             >
-              <Copy /> Copy path
+              <Copy /> 复制路径
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(`${repoPath}/${fileMenu.path}`);
-                toast.success('Absolute path copied');
+                toast.success('已复制绝对路径');
               }}
             >
-              <Copy /> Copy absolute path
+              <Copy /> 复制绝对路径
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

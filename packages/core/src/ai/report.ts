@@ -33,10 +33,11 @@ export interface AiReport {
 
 const LABEL_LINE = /^\s*\*\*([^*\n]+?)\*\*:?\s*$/;
 const BULLET_LINE = /^\s*[-*•]\s+(.*)$/;
-const SEVERITY_PREFIX = /^(bug|risk|nit)\b\s*[:|—–-]?\s*/i;
-const VERDICT_LABEL = /^verdict$/i;
-const VERDICT_DANGER = /needs changes|not safe|do not merge|don't merge|blocker|must fix/i;
-const VERDICT_SAFE = /looks safe|safe to merge|looks good|good to go|lgtm|no issues/i;
+const SEVERITY_PREFIX = /^(bug|risk|nit|缺陷|风险|细节)(?=[\s:|：—–-]|$)/i;
+const SEVERITY_ZH: Record<string, AiSeverity> = { 缺陷: 'bug', 风险: 'risk', 细节: 'nit' };
+const VERDICT_LABEL = /^(verdict|结论)$/i;
+const VERDICT_DANGER = /needs changes|not safe|do not merge|don't merge|blocker|must fix|需要修改|不可以合并|不建议合并|必须修复/i;
+const VERDICT_SAFE = /looks safe|safe to merge|looks good|good to go|lgtm|no issues|可以合并|可以合入|看起来安全|没有问题/i;
 
 export function verdictTone(text: string): AiVerdictTone {
   if (VERDICT_DANGER.test(text)) return 'danger';
@@ -71,10 +72,12 @@ export function parseAiReport(text: string): AiReport {
     if (bullet) {
       const body = bullet[1].trim();
       const severity = SEVERITY_PREFIX.exec(body);
+      const kind = severity ? (severity[1].toLowerCase() as AiSeverity) : null;
+      const mark = severity ? body.slice(severity[0].length).replace(/^\s*[:|：—–-]?\s*/, '') : '';
       current.blocks.push({
         kind: 'bullet',
-        text: severity ? body.slice(severity[0].length).trim() || body : body,
-        severity: severity ? (severity[1].toLowerCase() as AiSeverity) : null,
+        text: severity ? mark || body : body,
+        severity: severity ? SEVERITY_ZH[severity[1]] ?? kind : null,
       });
     } else if (last && !afterBlank) {
       last.text = last.kind === 'bullet' ? `${last.text} ${line.trim()}` : `${last.text}\n${line.trim()}`;

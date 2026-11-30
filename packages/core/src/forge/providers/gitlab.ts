@@ -88,7 +88,7 @@ export function gitlabForgeProvider(remote: ForgeRemote, http: HttpClient): Forg
         'GET',
         `/projects/${projectId}/merge_requests?state=opened&order_by=updated_at&sort=desc&per_page=50`,
       )) as GitlabMergeRequest[];
-      if (!Array.isArray(data)) throw new ForgeError('GitLab returned an unexpected response', 'gitlab');
+      if (!Array.isArray(data)) throw new ForgeError('GitLab 返回了意外的响应', 'gitlab');
       return data.map(mapMergeRequest);
     },
     async authorAvatar({ email }): Promise<string | null> {
@@ -126,7 +126,7 @@ export function gitlabForgeProvider(remote: ForgeRemote, http: HttpClient): Forg
       if (input.sourceRepo) {
         const target = (await request('GET', `/projects/${projectId}`)) as { id?: number };
         if (typeof target.id !== 'number') {
-          throw new ForgeError('GitLab did not return the target project id', 'gitlab');
+          throw new ForgeError('GitLab 未返回目标项目 ID', 'gitlab');
         }
         targetProjectId = target.id;
         postProject = encodeURIComponent(`${input.sourceRepo.owner}/${input.sourceRepo.repo}`);

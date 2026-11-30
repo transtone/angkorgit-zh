@@ -1,175 +1,94 @@
-# Distribution Guide
+# 分发指南
 
-How AngKorGit ships to users: signing, notarization, auto-updates, and package
-managers. Steps marked **[owner]** need the project owner's accounts/keys and
-cannot be automated by contributors.
+AngKorGit 如何交付给用户：签名、公证、自动更新与包管理
+管理器。标记为 **[owner]** 的步骤需要项目所有者的账户/密钥，
+无法由贡献者自动完成。
 
-## 1. Versioning & releases (works today)
+## 1. 版本号与发布（当前可用）
 
-1. Update the version in `apps/desktop/src-tauri/tauri.conf.json`,
-   `apps/desktop/src-tauri/Cargo.toml`, and root/app `package.json`.
-2. Move `[Unreleased]` items in `CHANGELOG.md` under the new version heading.
-3. Commit, tag `vX.Y.Z`, push the tag → `.github/workflows/release.yml` builds
-   macOS (universal), Windows, and Linux bundles via `tauri-action` and attaches
-   them to a **draft** GitHub release. Review, paste the changelog section, publish.
+1. 更新 `apps/desktop/src-tauri/tauri.conf.json` 中的版本，
+   `apps/desktop/src-tauri/Cargo.toml`，以及根/应用 `package.json`。
+2. 把 `CHANGELOG.md` 中 `[Unreleased]` 的条目移到新版本标题下。
+3. 提交、打标签 `vX.Y.Z`、推送标签 → `.github/workflows/release.yml` 构建
+   macOS（universal）、Windows 与 Linux 安装包（经 `tauri-action`），并附加
+   到**草稿** GitHub release。审查后粘贴更新日志段落并发布。
 
-## 2. Distribution WITHOUT paid signing (macOS and Linux; Windows is signed, see §2b)
+## 2. 无付费签名的分发（当前选定的方案）
 
-AngKorGit ships **unsigned** — free and independent. Users get one extra step
-on first launch; document it prominently (README covers this):
+AngKorGit 以**未签名**形式发布——免费且独立。用户首次启动多一步
+操作；请醒目地说明这一点（README 已覆盖）：
 
-- **macOS**: the app isn't notarized, so Gatekeeper blocks the first open.
-  Either right-click the app → **Open** → Open, or on newer macOS:
-  **System Settings → Privacy & Security → "AngKorGit was blocked" → Open Anyway**.
-  Terminal alternative: `xattr -cr /Applications/AngKorGit.app` (removes the
-  quarantine flag). Tauri ad-hoc-signs the binary automatically, so it runs
-  fine on Apple Silicon once past Gatekeeper.
-- **Windows**: releases before the first SignPath-signed one show SmartScreen's
-  "Windows protected your PC" → **More info → Run anyway**. Signed builds carry
-  the SignPath Foundation signature (§2b); SmartScreen reputation still builds
-  up per certificate over the first downloads.
-- **Linux**: AppImage: `chmod +x AngKorGit_*.AppImage` and run; `.deb` installs
+- **macOS**：应用未公证，Gatekeeper 会阻止首次打开。
+  右键点击应用 → **打开** → 打开，或在较新的 macOS 上：
+  **System Settings → Privacy & Security → "AngKorGit 已被阻止" → 仍然打开**.
+  终端替代方案：`xattr -cr /Applications/AngKorGit.app`（移除
+  隔离标记）。Tauri 会自动对二进制做 ad-hoc 签名，因此它能在
+  通过 Gatekeeper 后在 Apple Silicon 上正常运行。
+- **Windows**: SmartScreen shows "Windows 已保护你的电脑" →
+  **更多信息 → 仍要运行**。
+- **Linux**：AppImage：`chmod +x AngKorGit_*.AppImage` 后运行；`.deb` 可正常安装
   normally.
 
-**macOS Keychain prompts**: account tokens live in the Keychain, and macOS
-cannot durably trust an unsigned binary — "Always Allow" does not stick, so
-the first git operation that needs a token asks for permission **once per app
-session** (keyring reads are cached in-process; `accounts.rs` `TOKEN_CACHE`).
-Click **Allow** (not "Always Allow" — it has no effect). One prompt per launch
-is expected behavior for unsigned builds; a paid Developer ID signature is the
-only way to make authorization permanent.
+**macOS 钥匙串提示**：账户令牌存放在钥匙串中，而 macOS
+cannot durably trust an unsigned binary — "始终允许" does not stick, so
+需要令牌的第一次 git 操作会请求授权——**每个应用会话一次**
+会话**（钥匙串读取在进程内缓存；`accounts.rs` 的 `TOKEN_CACHE`）。
+Click **Allow** (not "始终允许" — it has no effect). One prompt per launch
+是未签名构建的预期行为；付费的 Developer ID 签名是
+让授权永久有效的唯一途径。
 
-**macOS folder-access prompts (Desktop/Documents/Downloads)**: consent is
-keyed to the app's code signature, so the bundle must carry one. Releases up to
-0.15.0 shipped with only the linker's throwaway signature on the arm64 slice and
-no bundle signature at all (`codesign -d -r- AngKorGit.app` said "not signed at
-all"), so tccd could not validate any stored grant (Security error -67062) and
-asked again on every protected-folder access, discarding each Allow. Since
-0.16.0 `bundle.macOS.signingIdentity` is `"-"`: the bundler ad-hoc signs the
-frameworks and the whole .app (both slices, Info.plist bound, resources
-sealed). The stored requirement is the build's cdhash, so one installed build
-means one prompt per folder, and each update re-asks once. No grant can match
-while the binary on disk differs from the running process (a dmg dragged over a
-running app, or `pnpm install:mac` while the old instance is open, which is why
-that script quits the app first), so relaunch after installing. Stale records:
-`tccutil reset All dev.angkorgit.app`, then relaunch and Allow once. Users
-must drag the app out of the dmg into /Applications — running it from inside
-the dmg triggers app translocation, where grants can never persist. Possible
-follow-up, untested: signing with a custom designated requirement
-(`identifier "dev.angkorgit.app"`) would let the grant survive updates, but it
-needs a re-sign step after the bundler runs and a live tccd test first.
+**macOS 文件夹访问提示（桌面/文稿/下载）**：授权与
+应用的代码签名绑定，因此安装包必须自带签名。0.15.0 及更早的
+发布版只有 arm64 切片上的链接器临时签名、整个 .app 包没有签名
+（`codesign -d -r- AngKorGit.app` 显示“完全未签名”），tccd 无法
+校验已保存的授权（Security 错误 -67062），每次访问受保护文件夹
+都会重新询问、每次点的“允许”都会被丢弃。自 0.16.0 起
+`bundle.macOS.signingIdentity` 为 `"-"`：打包器对框架与整个 .app
+做 ad-hoc 签名（两个切片、绑定 Info.plist、封存资源）。
+已保存的授权要求与构建的 cdhash 一致，因此一个已安装构建 →
+每个文件夹一次提示，每次更新后再问一次。磁盘上的二进制与正在
+运行的进程不一致时（把 dmg 拖到正在运行的应用上，或旧实例未退出
+就执行 `pnpm install:mac`——这也是该脚本先退出应用的原因），
+任何授权都无法匹配，此时请重新安装后启动。过期记录：
+`tccutil reset All dev.angkorgit.app`，然后重新启动并点一次“允许”。用户
+必须把应用从 dmg 拖到 /Applications——在 dmg 内部运行时
+会触发应用位移，授权将永远无法持久。可能的后续优化（未经测试）：
+用自定义指定要求签名（`identifier "dev.angkorgit.app"`）可让授权在
+更新后继续有效，但需要在打包器运行后加一道重签步骤，并先在
+真实 tccd 环境验证。
 
-Security honesty: unsigned ≠ unsafe. Releases are built by public GitHub
-Actions from public source, updates are minisign-verified (§3), and users can
-always build from source. If the project later earns sponsorship, Apple
-notarization (~$99/yr) can be added — the workflow snippet lives in git
-history — purely to remove the first-launch step.
+安全上的诚实：未签名 ≠ 不安全。发布版由公开的 GitHub
+Actions 从公开源码构建，更新经 minisign 校验（§3），用户可以
+随时从源码自行构建。如果项目日后获得赞助，Apple
+公证（约 99 美元/年）可以补上——工作流片段保存在 git
+历史中——纯粹为省去首次启动那一步。
 
-## 2b. Windows code signing — SignPath Foundation (wired, test certificate first)
+## 3. 自动更新——已启用 ✅（免费，不依赖 Apple）
 
-Issue #49: Defender's `Wacatac.C!ml` heuristic flagged the unsigned 0.20.0
-`setup.exe`, and the updater runs that same installer, so a flagged update
-removed the app. The fix is a real Authenticode signature. SignPath Foundation
-signs open source projects for free on their HSM (publisher reads "SignPath
-Foundation"); the application was approved on 2026-10-08 and the public policy
-it required lives at https://angkorgit.app/code-signing/.
+更新从 GitHub releases 拉取，并用项目的
+**自有 minisign 密钥**校验后才安装——被篡改的下载永远不会运行。
 
-**What `release.yml` does now.** The Windows build job copies the NSIS
-`setup.exe` and the `.msi` into a flat `windows-unsigned` workflow artifact. A
-second job, `sign-windows`, waits for all three platform builds (so every
-platform has already merged its entry into `latest.json`), submits that
-artifact with `signpath/github-action-submit-signing-request` and waits for the
-result. SignPath checks the artifact came from a workflow run of this
-repository before signing. The job then verifies the Authenticode signatures
-with `Get-AuthenticodeSignature`, re-signs the two files with the updater's
-minisign key (`tauri signer sign` writes a `.sig` next to each file),
-replaces the four release assets with `gh release upload --clobber`, and
-rewrites the three Windows signatures in `latest.json` (the `windows-x86_64`
-entry points at the `.msi`, so it gets the msi signature). The release stays a
-draft throughout; publishing is still the owner's manual step, so an unsigned
-installer is never downloadable.
-
-Only the two installers are signed. The `angkorgit.exe` inside them stays
-unsigned (SignPath signs the uploaded artifact after the build; signing the
-inner binary would need the key at build time, which an HSM-held certificate
-rules out). SmartScreen and Defender judge the file the user downloads and
-runs, which is the installer, so this is the same shape other SignPath-signed
-Tauri apps ship.
-
-**SignPath ids** (not secrets, hardcoded in the workflow): organization
-`44482a90-340e-4e18-9931-67153e09e272`, project `angkorgit`. Signing policies:
-`test-signing` (self-signed test certificate, the default) and
-`release-signing` (the production certificate, INVALID in the SignPath UI
-until they import it). The policy is read from the repository variable
-`SIGNPATH_SIGNING_POLICY_SLUG` and falls back to `test-signing`, so the switch
-to production is one variable change, no commit. With `release-signing` the
-verify step also requires `Status == Valid` and `CN=SignPath Foundation`; with
-the test certificate it only checks that a signature is present, because a
-self-signed signer can never be Valid on the runner.
-
-**[owner] one-time setup in app.signpath.io** (do in this order):
-1. Project `angkorgit` → Artifact configurations → add one, upload
-   `.github/signpath/artifact-configuration.xml` (zip root, a `pe-file` for
-   `AngKorGit_*_x64-setup.exe` and an `msi-file` for
-   `AngKorGit_*_x64_en-US.msi`, both `authenticode-sign`). Done 2026-10-09 as
-   "Windows installers", slug `Windows_installers`, which the workflow pins
-   with `artifact-configuration-slug` (SignPath pre-made an "Initial version"
-   single-exe configuration that would otherwise be the default).
-2. Project `angkorgit` → link the predefined trusted build system
-   **GitHub.com** and set the repository to `https://github.com/cheat2001/angkorgit`.
-   Then install the SignPath GitHub App (https://github.com/apps/signpath) on
-   the repository: the action fails with "Failed to retrieve GitHub App token"
-   without it, because SignPath fetches the workflow artifact and the run's
-   origin metadata through that app (first test run, 2026-10-09).
-3. CI user "CI builds" → API token → **Regenerate token**, copy it once, and
-   store it as the repository secret `SIGNPATH_API_TOKEN`
-   (`gh secret set SIGNPATH_API_TOKEN`). The token SignPath generated on
-   2026-10-08 was never shown to us, so regenerating is the only way to get one.
-4. Push a throwaway tag (for example `v0.22.0-signtest`) to exercise the
-   workflow against `test-signing`: approve the request in SignPath if the
-   policy asks, check the run's "Check the Authenticode signatures" step,
-   download the draft's `setup.exe` on Windows and confirm Properties →
-   Digital Signatures lists the test signer, then delete the draft release and
-   the tag. Reply to SignPath (oss-support@signpath.org) that the setup is
-   done; they review it and import the production certificate.
-5. Once `release-signing` turns VALID: `gh variable set
-   SIGNPATH_SIGNING_POLICY_SLUG -b release-signing`. The next tagged release is
-   production-signed; note it in the CHANGELOG and close #49 with that version.
-
-**Per release.** `release-signing` requires a manual approval in the SignPath
-UI (that is part of the policy we published). The `sign-windows` job waits up
-to five hours for it; approve from the email SignPath sends or from the
-signing request page. If the job times out, deny the stale request in SignPath
-and re-run the failed job only: the unsigned artifact is kept for three days,
-and a re-run submits a fresh request. The draft's Windows assets are the
-unsigned ones until the job succeeds, so do not publish before it is green.
-
-## 3. Auto-updates — ACTIVE ✅ (free, Apple-independent)
-
-Updates are pull-based from GitHub releases and verified with the project's
-**own minisign key** before installing — a tampered download will never run.
-
-Already wired in the codebase:
-- Keypair generated; **private key: `~/.tauri/angkorgit.key` on the owner's
-  machine — BACK IT UP. If lost, existing installs can never update again.**
-  Public key: embedded in `tauri.conf.json → plugins.updater.pubkey`.
-- `tauri-plugin-updater` + `tauri-plugin-process` registered; capability
+代码库中已接通：
+- 密钥对已生成；**私钥：`~/.tauri/angkorgit.key`（所有者的
+  机器上——请务必备份。一旦丢失，现有安装将永远无法再更新。**
+  公钥：内嵌于 `tauri.conf.json → plugins.updater.pubkey`。
+- 已注册 `tauri-plugin-updater` + `tauri-plugin-process`；能力
   `updater:default`, `process:default`; `bundle.createUpdaterArtifacts: true`.
-- Frontend: silent check 5s after startup (`features/updater/check.ts`) →
-  "Update available" toast with **Update now** (download, verify, relaunch);
-  manual **Check for updates** in the Settings rail footer.
-- `release.yml` passes `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)` to tauri-action,
-  which then also generates and uploads `latest.json`.
+- 前端：启动 5s 后静默检查（`features/updater/check.ts`）→
+  "有可用更新" toast with **Update now** (download, verify, relaunch);
+  manual **检查更新** in the Settings rail footer.
+- `release.yml` 把 `TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)` 传给 tauri-action，
+  后者随后生成并上传 `latest.json`。
 
-**[owner] one-time — done**: both GitHub secrets are configured (releases since
-0.2.0 ship `.sig` files and `latest.json`):
-- `TAURI_SIGNING_PRIVATE_KEY` — the contents of `~/.tauri/angkorgit.key`
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` — set to an **empty value** (required:
-  without the env var Tauri tries an interactive prompt and headless builds fail).
+**[owner] 一次性——已完成**：两个 GitHub secrets 均已配置（自
+0.2.0 起发布附带 `.sig` 文件与 `latest.json`）：
+- `TAURI_SIGNING_PRIVATE_KEY` ——`~/.tauri/angkorgit.key` 的内容
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ——设为**空值**（必需：
+  不设该环境变量时 Tauri 会尝试交互式提示，无头构建将失败）。
 
-## 4. Homebrew cask **[live — own tap]**
+## 4. Homebrew cask **[上线——自有 tap]**
 
-Published at `cheat2001/homebrew-tap` (`Casks/angkorgit.rb`). Install:
+发布在 `cheat2001/homebrew-tap`（`Casks/angkorgit.rb`）。安装：
 
 ```sh
 brew install --cask cheat2001/tap/angkorgit
@@ -183,26 +102,26 @@ warns on every `brew upgrade` (homebrew-tap issue #1), so keep the steps form.
 Own-tap casks may do this — homebrew/cask proper would reject it, so when the
 cask eventually moves there, signing/notarization must replace the postflight.
 
-**On every release** the cask must be bumped: update `version` and `sha256`
-(`shasum -a 256` of the new universal dmg) in
-`cheat2001/homebrew-tap/Casks/angkorgit.rb`. The cask sets `auto_updates true`
-(the app self-updates), so tap users who installed once still get new versions
-in-app; the bump matters for fresh installs. Add this to the release checklist.
+**每次发布**都必须更新 cask：更新 `version` 与 `sha256`
+（新 universal dmg 的 `shasum -a 256`）于
+`cheat2001/homebrew-tap/Casks/angkorgit.rb`。cask 设置 `auto_updates true`
+（应用自行更新），因此通过 tap 安装一次的用户仍能获得新版本
+（应用内更新）；版本号对全新安装很重要。请把它加入发布检查清单。
 
-Once the project has traction (75+ stars, 30+ forks) AND the app is
-signed/notarized, submit to homebrew-cask proper for
+当项目有了一定热度（75+ stars、30+ forks）且应用
+已签名/公证后，再提交到 homebrew-cask 官方库，以
 `brew install --cask angkorgit`.
 
-## 5. Website (live)
+## 5. 网站（线上）
 
-- Live at `https://angkorgit.app/` (Astro, static, GitHub Pages via
-  `.github/workflows/website.yml`; custom domain + HTTPS enforced).
-- Sections: hero with graph screenshot, features, gallery, performance, AI,
-  install (per-OS download cards + terminal one-liners with copy buttons),
-  open-source, final CTA.
-- Docs are rendered on-site at `/docs/` directly from `docs/*.md` (see
-  `apps/website/src/content.config.ts`) — edit a doc and the site updates on
-  the next deploy; no duplication.
-- SEO: meta/OG/JSON-LD, sitemap, Google Search Console verified
-  (URL-prefix property), `robots.txt` → `sitemap-index.xml`.
-- Launch/verification runbook: `docs/Launch-Checklist.md`.
+- 线上地址 `https://angkorgit.app/`（Astro、静态站点，经 GitHub Pages 部署，通过
+  `.github/workflows/website.yml`；自定义域名 + HTTPS 强制启用）。
+- 区块：带提交图截图的 hero、功能、画廊、性能、AI、
+  安装（各系统的下载卡片 + 带复制按钮的终端一行命令）、
+  开源、最终行动号召。
+- 文档直接在站内 `/docs/` 渲染，来源是 `docs/*.md`（见
+  `apps/website/src/content.config.ts`）——改一篇文档，站点在
+  下次部署时更新；无需重复维护。
+- SEO：meta/OG/JSON-LD、站点地图、Google Search Console 已验证
+  （URL 前缀属性）、`robots.txt` → `sitemap-index.xml`。
+- 发布/验证手册：`docs/Launch-Checklist.md`。

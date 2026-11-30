@@ -108,7 +108,7 @@ export function InteractiveRebaseDialog() {
         setLoading(false);
       } catch (error) {
         if (!stillOpenFor(baseOid)) return;
-        toastActionError('Interactive rebase failed', error);
+        toastActionError('交互式变基失败', error);
         useUi.getState().closeDialog();
       }
     })();
@@ -160,15 +160,15 @@ export function InteractiveRebaseDialog() {
       await useUndo.getState().tracked({
         path,
         kind: 'rebase',
-        label: 'interactive rebase',
+        label: '交互式变基',
         action: () => ipc.rebaseInteractive(path, baseOid, todo),
       });
-      toast.success('Interactive rebase done');
+      toast.success('交互式变基完成');
       closeDialog();
       await useRepo.getState().refresh();
       await useGraph.getState().reload(path);
     } catch (error) {
-      toastActionError('Interactive rebase failed', error);
+      toastActionError('交互式变基失败', error);
     } finally {
       setExecuting(false);
     }
@@ -178,10 +178,10 @@ export function InteractiveRebaseDialog() {
     <Dialog open={open} onOpenChange={(o) => !o && closeDialog()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Interactive rebase</DialogTitle>
+          <DialogTitle>交互式变基</DialogTitle>
           <DialogDescription>
-            Rewriting the commits above {baseOid.slice(0, 8)} — they apply top to bottom, so the
-            top row becomes the oldest rebased commit. Drag rows to reorder.
+            正在重写 {baseOid.slice(0, 8)} 之上的提交——它们自上而下应用，因此
+            最上面一行将成为最旧的变基提交。拖动行以重新排序。
           </DialogDescription>
         </DialogHeader>
         {loading ? (
@@ -191,15 +191,15 @@ export function InteractiveRebaseDialog() {
         ) : (
           <div
             role="list"
-            aria-label="Rebase plan"
+            aria-label="变基计划"
             className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto pr-1"
           >
             {rows.length === 0 && (
               <PaneEmpty
                 className="min-h-40"
                 icon={<GitCommitHorizontal />}
-                title="No commits to rebase"
-                description="Nothing sits above this point."
+                title="没有可变基的提交"
+                description="此位置之上没有提交。"
               />
             )}
             {rows.map((row) => (
@@ -239,7 +239,7 @@ export function InteractiveRebaseDialog() {
                 )}
               >
                 <div className="flex items-center gap-2">
-                  <Hint label="Drag to reorder">
+                  <Hint label="拖动以重新排序">
                     <span className="shrink-0 cursor-grab text-faint">
                       <GripVertical className="size-4" />
                     </span>
@@ -253,7 +253,7 @@ export function InteractiveRebaseDialog() {
                   >
                     <SelectTrigger
                       className="h-7 w-28 shrink-0 text-xs"
-                      aria-label={`Action for ${row.commit.shortOid.slice(0, 7)}`}
+                      aria-label={`对 ${row.commit.shortOid.slice(0, 7)} 的操作`}
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -278,7 +278,7 @@ export function InteractiveRebaseDialog() {
                   <Textarea
                     rows={2}
                     className="text-xs"
-                    placeholder="Combined message (optional)"
+                    placeholder="合并消息（可选）"
                     value={row.message}
                     onChange={(e) => setMessage(row.commit.oid, e.target.value)}
                   />
@@ -289,13 +289,13 @@ export function InteractiveRebaseDialog() {
         )}
         {invalidCombine && (
           <p className="mt-2 text-xs text-danger">
-            The first kept commit cannot be squash or fixup — there is no earlier commit to
-            combine it into.
+            保留的第一个提交不能是 squash 或 fixup——没有更早的提交可
+            与之合并。
           </p>
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={closeDialog} disabled={executing}>
-            Cancel
+            取消
           </Button>
           <Button
             disabled={loading || executing || invalidCombine || rows.length === 0}

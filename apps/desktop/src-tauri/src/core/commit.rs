@@ -6,9 +6,8 @@ use super::hooks::{CommitHooks, PostHook, PostHooks, Rewrite};
 use super::types::{CommitOutcome, OpOutcome, RebaseTodoEntry};
 
 pub(crate) fn default_signature(repo: &Repository) -> AppResult<git2::Signature<'static>> {
-    repo.signature().map_err(|_| {
-        AppError::other("Git identity is not configured. Set user.name and user.email in Settings.")
-    })
+    repo.signature()
+        .map_err(|_| AppError::other("未配置 Git 身份。请在设置中设置 user.name 和 user.email。"))
 }
 
 #[derive(PartialEq)]
@@ -111,7 +110,7 @@ fn staged_tree(repo: &Repository, is_merge: bool) -> AppResult<git2::Oid> {
             None => index_is_empty,
         };
         if nothing_staged {
-            return Err(AppError::other("Nothing staged to commit"));
+            return Err(AppError::other("没有暂存内容可提交"));
         }
     }
     Ok(tree_oid)
@@ -149,7 +148,7 @@ pub fn revert(path: &str, oid: &str) -> AppResult<OpOutcome> {
     if repo.index()?.has_conflicts() {
         return Ok(OpOutcome {
             status: "conflicts".into(),
-            message: "Revert has conflicts to resolve".into(),
+            message: "还原存在待解决的冲突".into(),
         });
     }
 
@@ -169,7 +168,7 @@ pub fn revert(path: &str, oid: &str) -> AppResult<OpOutcome> {
     repo.cleanup_state()?;
     Ok(OpOutcome {
         status: "ok".into(),
-        message: format!("Reverted {}", &oid[..8.min(oid.len())]),
+        message: format!("已还原 {}", &oid[..8.min(oid.len())]),
     })
 }
 
@@ -193,7 +192,7 @@ pub(crate) fn amend_with_hooks(
     let repo = super::repo::open(path)?;
     let head = repo
         .head()
-        .map_err(|_| AppError::other("nothing to amend: repository has no commits"))?;
+        .map_err(|_| AppError::other("没有可修订的内容：仓库没有提交"))?;
     let commit = head.peel_to_commit()?;
     let start = head_state(&repo)?;
     let hooks = CommitHooks::prepare(&repo, &commit.author(), no_verify)?;
@@ -260,29 +259,27 @@ pub(crate) fn reword_with_hooks(
 ) -> AppResult<String> {
     let message = message.trim_end();
     if message.trim().is_empty() {
-        return Err(AppError::other("the commit message cannot be empty"));
+        return Err(AppError::other("提交消息不能为空"));
     }
     let repo = super::repo::open(path)?;
     let target = repo.find_commit(git2::Oid::from_str(oid)?)?;
     let head = repo
         .head()
-        .map_err(|_| AppError::other("nothing to reword: repository has no commits"))?
+        .map_err(|_| AppError::other("没有可改写的提交：仓库中还没有提交"))?
         .peel_to_commit()?;
     if target.id() == head.id() {
         let new = reword_head(&repo, &head, message)?;
         hooks.later(amended(head.id(), new));
         return Ok(new.to_string());
     }
-    let parent = target.parent(0).map_err(|_| {
-        AppError::other("the root commit can only be reworded while it is the latest commit")
-    })?;
+    let parent = target
+        .parent(0)
+        .map_err(|_| AppError::other("根提交仅在其为最新提交时才能改写"))?;
     let parent_oid = parent.id().to_string();
     let target_oid = target.id().to_string();
     let range = super::branch::rebase_commits(path, &parent_oid)?;
     let Some(index) = range.iter().position(|c| c.oid == target_oid) else {
-        return Err(AppError::other(
-            "only commits on the current branch can be reworded",
-        ));
+        return Err(AppError::other("只能改写当前分支上的提交"));
     };
     let todo: Vec<RebaseTodoEntry> = range
         .iter()

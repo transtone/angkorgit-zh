@@ -1,0 +1,216 @@
+# 批次 batch3.tsv（rust + core + meta + e2e/test 其余）：translate 214 条；source 按长度降序（长串优先）
+# 列：scope<TAB>source<TAB>require_anchor<TAB>sync<TAB>hint<TAB>first_loc<TAB>occurrences
+core	Review this staged diff. List concrete issues (bugs, edge cases, naming, missing tests) ordered by severity. If it looks good, say so briefly.${conventions ? `\n\n${conventions}\n\n${guard}` : ''}\n\n${clip(stagedDiff)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:125	1
+core	Write a pull request description in markdown (## Summary, ## Changes, ## Testing) for these commits and diff stat.\n\nCommits:\n${clip(commits, 8000)}\n\nDiff stat:\n${clip(diffStat, 4000)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:77	1
+core	Explain this merge conflict in ${file} and suggest a resolution.\n\nCURRENT (ours):\n${clip(current, 8000)}\n\nINCOMING (theirs):\n${clip(incoming, 8000)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:64	1
+core	Review this staged diff. List concrete issues (bugs, edge cases, naming, missing tests) ordered by severity. If it looks good, say so briefly.	translate	new	待译	packages/core/src/ai/capabilities.ts:125	1
+core	Write a pull request description in markdown (## Summary, ## Changes, ## Testing) for these commits and diff stat.\n\nCommits:\n	translate	new	待译	packages/core/src/ai/capabilities.ts:77	1
+core	Project review conventions (they win over the general ones on conflict):\n${clip(project, 4000)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:105	1
+core	Summarize this commit history into key themes, as short bullets.\n\n${clip(commits)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:88	1
+core	${commitStyleInstructions(style, prefix)}\n\nStaged diff:\n\n${clip(stagedDiff)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:34	1
+core	Project review conventions (they win over the general ones on conflict):\n	translate	new	待译	packages/core/src/ai/capabilities.ts:105	1
+core	Summarize this commit history into key themes, as short bullets.\n\n	translate	new	待译	packages/core/src/ai/capabilities.ts:88	1
+rust	{file_header}@@ -{start},{old_count} +{start},{new_count} @@\n{body}	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/stage.rs:360	1
+test	fix(ui): wrap paths\n\nLong paths bled out of dialogs.\n\nFixes #2	translate	attr-ui	属性文案（message）	tests/unit/commitMessage.test.ts:40	1
+test	* Free Bet funding dimension. Stored and transmitted PascalCase.	translate	new	待译	tests/unit/highlight.test.ts:14	2
+e2e	feat(worktrees): list, create and remove linked worktrees	translate	new	待译	tests/e2e/smoke.spec.ts:566	1
+rust	Revert \"{summary}\"\n\nThis reverts commit {full_oid}.	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/commit.rs:105	1
+rust	checkout must refuse a branch checked out in a worktree	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:2001	1
+rust	adding a worktree for the checked-out branch must fail	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1986	1
+rust	feat: two\n\n(cherry picked from commit {second})\n\n	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:630	1
+rust	feat: one\n\n(cherry picked from commit {first})\n\n	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:639	1
+core	General review conventions:\n${clip(general, 4000)}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:103	1
+rust	checkout: fast-forward {local_name} to its upstream	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/branch.rs:173	1
+rust	diff mentioning {OUTPUT_FILE_PLACEHOLDER} literally	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/ai_cli.rs:418	1
+rust	unexpected http status code: 403; class=Http (34)	translate	new	Rust 字符串	apps/desktop/src-tauri/src/error.rs:119	1
+e2e	section[aria-label^="文件差异："] div.overflow-y-auto	translate	new	待译	tests/e2e/smoke.spec.ts:179	1
+test	A pull request already exists for feature/thing.	translate	new	待译	tests/unit/forge.test.ts:174	1
+core	and suggest a resolution.\n\nCURRENT (ours):\n	translate	new	待译	packages/core/src/ai/capabilities.ts:64	1
+rust	untracked files on {branch}: {short} {summary}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/misc.rs:122	1
+test	request failed: error sending request for url	translate	new	待译	tests/unit/forge.test.ts:471	4
+test	still a comment &lt;b&gt;not a tag&lt;/b&gt;	translate	new	待译	tests/unit/highlight.test.ts:62	1
+e2e	section[aria-label^="文件差异："] span.font-mono	translate	new	待译	tests/e2e/smoke.spec.ts:501	1
+rust	missing origin line in: {engine_message:?}	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:698	1
+e2e	Virtualized rows keep large graphs smooth	translate	new	待译	tests/e2e/smoke.spec.ts:502	1
+e2e	选择 src/features/graph/CommitGraph.tsx 以应用	translate	new	待译	tests/e2e/smoke.spec.ts:870	1
+test	Another open merge request already exists	translate	new	待译	tests/unit/forge.test.ts:289	1
+e2e	src/features/graph/CommitGraph.tsx 的历史	translate	new	待译	tests/e2e/smoke.spec.ts:758	1
+e2e	从暂存中应用 src/features/graph/GraphRow.tsx	translate	new	待译	tests/e2e/smoke.spec.ts:865	1
+rust	uncommitted changes exist in the index	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/misc.rs:254	1
+test	line 1\nours line\ntheirs line\nline 2	translate	new	待译	tests/unit/conflicts.test.ts:53	1
+e2e	丢弃 src/features/graph/CommitGraph.tsx	translate	new	待译	tests/e2e/smoke.spec.ts:883	1
+rust	github.com=dara-work, gitlab.com=dara	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/remote.rs:723	1
+rust	nonsense,=user,host=, GitHub.com=Dara	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/remote.rs:730	1
+rust	index on {branch}: {short} {summary}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/misc.rs:113	1
+core	${text.slice(0, max)}\n…(truncated)	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/capabilities.ts:14	1
+test	\u001b[32mfeat: colored\u001b[0m \n	translate	new	待译	tests/unit/cliAgents.test.ts:65	1
+rust	WIP on {branch}: {short} {summary}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/misc.rs:131	1
+rust	dirty worktree must not be removed	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:2028	1
+rust	unexpected http status code: 401	translate	new	Rust 字符串	apps/desktop/src-tauri/src/error.rs:158	1
+rust	unexpected http status code: 402	translate	new	Rust 字符串	apps/desktop/src-tauri/src/error.rs:115	2
+rust	unexpected http status code: 500	translate	new	Rust 字符串	apps/desktop/src-tauri/src/error.rs:140	1
+test	still a comment <b>not a tag</b>	translate	new	待译	tests/unit/highlight.test.ts:59	1
+core	Explain this merge conflict in	translate	new	待译	packages/core/src/ai/capabilities.ts:64	1
+core	已安装 AI CLI（Claude Code、Codex…）	translate	new	待译	packages/core/src/ai/providers.ts:228	1
+rust	\\ No newline at end of file\n	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/stage.rs:225	2
+core	General review conventions:\n	translate	new	待译	packages/core/src/ai/capabilities.ts:103	1
+test	A pull request already exists	translate	new	待译	tests/unit/forge.test.ts:182	1
+test	export enum EnumSponsorType {	translate	new	待译	tests/unit/highlight.test.ts:26	1
+e2e	${String(name)} spills right	translate	fmt	模板串：${x}/{} 占位符必须原样保留	tests/e2e/smoke.spec.ts:367	1
+e2e	aside div[title*="拖到另一个分支上"]	translate	new	待译	tests/e2e/smoke.spec.ts:252	1
+rust	unexpected http status code:	translate	new	Rust 字符串	apps/desktop/src-tauri/src/error.rs:17	1
+test	Reviews may not be requested	translate	new	待译	tests/unit/forge.test.ts:546	1
+test	[support] fix login redirect	translate	new	待译	tests/unit/commitStyle.test.ts:117	1
+e2e	${String(name)} spills left	translate	fmt	模板串：${x}/{} 占位符必须原样保留	tests/e2e/smoke.spec.ts:370	1
+e2e	section[aria-label*=" 的历史"]	translate	new	待译	tests/e2e/smoke.spec.ts:757	1
+rust	fast-forward merge {branch}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/branch.rs:219	1
+test	line 1\ntheirs line\nline 2	translate	new	待译	tests/unit/conflicts.test.ts:50	1
+test	Another open merge request	translate	new	待译	tests/unit/forge.test.ts:295	1
+test	List, create and remove.\n	translate	new	待译	tests/unit/commitMessage.test.ts:8	1
+test	Project review conventions	translate	new	待译	tests/unit/aiCapabilities.test.ts:43	1
+rust	command -v {name} || true	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/ai_cli.rs:196	1
+test	This project uses spaces.	translate	new	待译	tests/unit/aiCapabilities.test.ts:51	2
+test	line 1\nours line\nline 2	translate	new	待译	tests/unit/conflicts.test.ts:47	1
+test	win over the general ones	translate	new	待译	tests/unit/aiCapabilities.test.ts:58	1
+core	\n\nINCOMING (theirs):\n	translate	new	待译	packages/core/src/ai/capabilities.ts:64	1
+test	expected a parsed remote	translate	new	待译	tests/unit/forge.test.ts:26	10
+test	return value ?? fallback	translate	new	待译	tests/unit/wordDiff.test.ts:18	1
+core	Bearer ${config.apiKey}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/ai/models.ts:65	3
+e2e	dialog geometry missing	translate	new	待译	tests/e2e/smoke.spec.ts:743	1
+rust	Revert \"add bad file\"	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:741	1
+test	source branch not found	translate	new	待译	tests/unit/forge.test.ts:389	2
+rust	kept across checkout\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:517	2
+rust	main repo stays intact	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:2037	1
+core	Draft: ${input.title}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	packages/core/src/forge/providers/gitlab.ts:114	1
+e2e	clipped: ${part.text}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	tests/e2e/smoke.spec.ts:219	1
+rust	line should be staged	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:936	1
+rust	pull request checkout	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/remote.rs:656	1
+core	\n\nStaged diff:\n\n	translate	new	待译	packages/core/src/ai/capabilities.ts:34	1
+e2e	spills: ${part.text}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	tests/e2e/smoke.spec.ts:220	1
+rust	On master: wip graph	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:396	1
+rust	[GNUPG:] SIG_CREATED	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/sign.rs:250	1
+rust	staged then edited\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:333	1
+test	Write in past tense.	translate	new	待译	tests/unit/commitStyle.test.ts:97	2
+test	should not be called	translate	new	待译	tests/unit/aiModels.test.ts:93	1
+rust	message {message:?}	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:714	1
+rust	production change\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1348	2
+test	Draft: Fix pipeline	translate	new	待译	tests/unit/forge.test.ts:279	1
+test	a **b** and `c` end	translate	new	待译	tests/unit/aiTextSegments.test.ts:6	1
+test	run(/* inline start	translate	new	待译	tests/unit/highlight.test.ts:39	1
+rust	local feature work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:549	1
+rust	resolved content\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:165	2
+rust	untracked files on	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/misc.rs:296	2
+test	fix login redirect	translate	new	待译	tests/unit/commitStyle.test.ts:113	1
+test	review conventions	translate	new	待译	tests/unit/aiCapabilities.test.ts:31	2
+test	summary\nbody line	translate	new	待译	tests/unit/commitMessage.test.ts:13	1
+e2e	Explains the why.	translate	new	待译	tests/e2e/smoke.spec.ts:570	1
+rust	On master: only a	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:286	1
+rust	add picked file\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:595	1
+rust	diverge on master	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:659	1
+rust	production change	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1349	1
+test	Validation Failed	translate	new	待译	tests/unit/forge.test.ts:173	2
+core	\n\nDiff stat:\n	translate	new	待译	packages/core/src/ai/capabilities.ts:77	1
+rust	local divergence	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1695	2
+rust	resolved by hand	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1146	1
+rust	stash decoration	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:394	1
+test	**has * inside**	translate	new	待译	tests/unit/aiTextSegments.test.ts:30	2
+test	**open and `open	translate	new	待译	tests/unit/aiTextSegments.test.ts:24	2
+test	/* at line start	translate	new	待译	tests/unit/highlight.test.ts:40	1
+test	401 Unauthorized	translate	new	待译	tests/unit/forge.test.ts:496	1
+test	[support] fix it	translate	new	待译	tests/unit/commitStyle.test.ts:122	3
+test	only as guidance	translate	new	待译	tests/unit/aiCapabilities.test.ts:59	1
+rust	add picked file	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:588	1
+rust	master change\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:154	3
+rust	source change\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:652	1
+test	Adds the thing.	translate	new	待译	tests/unit/forge.test.ts:152	2
+test	invalid api key	translate	new	待译	tests/unit/aiProviders.test.ts:38	1
+test	one two\n\nbody	translate	new	待译	tests/unit/commitMessage.test.ts:36	1
+rust	Bearer {token}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/account_check.rs:99	2
+rust	WIP on master:	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:313	1
+rust	change a add c	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1832	1
+rust	feature commit	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1220	1
+rust	feature work\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:125	1
+rust	other change\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:150	2
+test	// just a note	translate	new	待译	tests/unit/highlight.test.ts:44	1
+test	just a summary	translate	new	待译	tests/unit/commitMessage.test.ts:17	2
+rust	Basic {basic}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/account_check.rs:189	3
+rust	change b only	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:968	1
+rust	checked above	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/stage.rs:180	1
+rust	demo change\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1344	2
+rust	master change	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1138	1
+rust	master commit	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1224	1
+rust	three renamed	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1057	2
+test	Add worktrees	translate	new	待译	tests/unit/forge.test.ts:32	2
+test	commit ${oid}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	tests/unit/graphLayout.test.ts:10	1
+test	not logged in	translate	new	待译	tests/unit/cliAgents.test.ts:71	1
+e2e	spills right	translate	new	待译	tests/e2e/smoke.spec.ts:367	1
+rust	add bad file	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:724	1
+rust	change a {i}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:1160	1
+rust	change b {i}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:1162	1
+rust	feature work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:126	4
+rust	local edit\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1326	2
+rust	local work\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:548	3
+rust	new staged\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:271	2
+rust	plain commit	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1554	1
+rust	release work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1384	1
+rust	stash listed	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:388	1
+rust	topic change	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1134	1
+test	"[support] "	translate	new	待译	tests/unit/commitStyle.test.ts:106	1
+test	Fix pipeline	translate	new	待译	tests/unit/forge.test.ts:235	2
+test	Prefer tabs.	translate	new	待译	tests/unit/aiCapabilities.test.ts:51	2
+test	return value	translate	new	待译	tests/unit/wordDiff.test.ts:18	1
+e2e	spills left	translate	new	待译	tests/e2e/smoke.spec.ts:370	1
+rust	add a and b	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:965	2
+rust	change both	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:975	3
+rust	demo change	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1345	1
+rust	demo work\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1256	4
+rust	feature one	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:501	2
+rust	feature two	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:514	2
+rust	feature {i}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:839	1
+rust	from engine	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1237	2
+rust	master work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:138	4
+rust	merge other	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:167	1
+rust	prod work\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1280	1
+test	<!-- header	translate	new	待译	tests/unit/highlight.test.ts:58	1
+test	New feature	translate	new	待译	tests/unit/forge.test.ts:148	3
+test	Update docs	translate	new	待译	tests/unit/forge.test.ts:339	3
+test	col${i + 1}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	tests/unit/wordDiff.test.ts:33	1
+test	theirs line	translate	new	待译	tests/unit/conflicts.test.ts:24	1
+rust	change a 0	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1183	1
+rust	change a 1	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1182	1
+rust	change a 2	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1181	1
+rust	change a 3	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1180	1
+rust	change a 4	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1179	1
+rust	commit {i}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:800	1
+rust	commit: {}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/src/core/sign.rs:118	1
+rust	local base	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:505	5
+rust	topic work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:135	2
+test	looks good	translate	new	待译	tests/unit/aiCapabilities.test.ts:10	3
+rust	Test User	translate	new	Rust 字符串	apps/desktop/src-tauri/src/core/sign.rs:324	2
+rust	a dirty\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:245	7
+rust	add files	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1829	2
+rust	b dirty\n	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:246	4
+rust	chore {i}	translate	fmt	模板串：${x}/{} 占位符必须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:841	1
+rust	demo work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1257	4
+rust	not a rev	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1801	1
+rust	prod work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1281	1
+rust	wip graph	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:364	1
+test	body line	translate	new	待译	tests/unit/commitMessage.test.ts:13	1
+test	not a url	translate	new	待译	tests/unit/forge.test.ts:84	1
+test	ours body	translate	new	待译	tests/unit/conflicts.test.ts:79	1
+test	ours line	translate	new	待译	tests/unit/conflicts.test.ts:23	1
+rust	change a	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:971	2
+rust	index on	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:382	1
+rust	pr third	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1763	1
+test	`a ** b`	translate	new	待译	tests/unit/aiTextSegments.test.ts:43	1
+test	done -->	translate	new	待译	tests/unit/highlight.test.ts:63	1
+test	the diff	translate	new	待译	tests/unit/cliAgents.test.ts:49	2
+rust	pr work	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:1656	3
+rust	AI CLI	translate	new	Rust 字符串	apps/desktop/src-tauri/src/ai_cli.rs:330	1
+rust	only a	translate	new	Rust 字符串	apps/desktop/src-tauri/tests/git_engine.rs:248	3
+test	a ** b	translate	new	待译	tests/unit/aiTextSegments.test.ts:43	1
+test	diff a	translate	new	待译	tests/unit/reviewSignature.test.ts:50	3
+test	diff b	translate	new	待译	tests/unit/reviewSignature.test.ts:51	1
+test	fix it	translate	new	待译	tests/unit/commitStyle.test.ts:123	1
+test	\n \n	translate	new	待译	tests/unit/cliAgents.test.ts:77	1
+test	x = 1	translate	new	待译	tests/unit/highlight.test.ts:68	1

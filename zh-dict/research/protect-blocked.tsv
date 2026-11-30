@@ -1,0 +1,32 @@
+# 受 protect.txt(legacy) 拦截的候选：不改 protect 则引擎永不替换（建议升级 kebab 规则）
+# 列：scope<TAB>source<TAB>verdict<TAB>hint<TAB>first_loc
+website	curl -L ${SITE.assetUrl(version, `AngKorGit_${version}_amd64.AppImage`)} -o ~/Downloads/AngKorGit.AppImage && chmod +x ~/Downloads/AngKorGit.AppImage && ~/Downloads/AngKorGit.AppImage	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/Install.astro:77
+website	curl -L ${SITE.assetUrl(version, `AngKorGit_${version}_universal.dmg`)} -o ~/Downloads/AngKorGit.dmg && xattr -cr ~/Downloads/AngKorGit.dmg && open ~/Downloads/AngKorGit.dmg	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/Install.astro:60
+website	-o ~/Downloads/AngKorGit.AppImage && chmod +x ~/Downloads/AngKorGit.AppImage && ~/Downloads/AngKorGit.AppImage	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/Install.astro:77
+website	curl -L ${SITE.assetUrl(version, `AngKorGit_${version}_amd64.AppImage`)} -o ~/Downloads/AngKorGit.AppImage	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/Install.astro:73
+ui	0 0 0 ${NODE_HALO}px hsl(var(--background)), 0 0 0 ${NODE_HALO + NODE_RING}px ${laneColor(node.color)}	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/src/features/graph/GraphRow.tsx:223
+website	-o ~/Downloads/AngKorGit.dmg && xattr -cr ~/Downloads/AngKorGit.dmg && open ~/Downloads/AngKorGit.dmg	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/Install.astro:60
+website	curl -L ${SITE.assetUrl(version, `AngKorGit_${version}_universal.dmg`)} -o ~/Downloads/AngKorGit.dmg	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/Install.astro:56
+test	checks out same-repo branches with tracking and fork PRs via refs/pull	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	tests/unit/forge.test.ts:196
+e2e	arrow keys walk from the graph into a commit\u2019s files and back	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	tests/e2e/smoke.spec.ts:935
+website	</span><span class="font-mono text-[11px] font-normal text-faint">	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/mock/Sidebar.astro:4
+rust	fix: adjust\n\nSigned-off-by: Test User <test@angkorgit.dev>	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/src-tauri/tests/git_engine.rs:681
+test	checks out fork merge requests via refs/merge-requests	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	tests/unit/forge.test.ts:299
+test	strips refs/heads and collapses unsafe characters	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	tests/unit/worktree.test.ts:9
+website	hsl(var(${alt ? '--graph-2' : laneColors[lane]}))	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/website/src/components/mock/Graph.astro:48
+ui	hsl(var(--primary) / ${current ? 0.28 : 0.14})	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/src/features/diff/DiffViewer.tsx:21
+meta	pnpm --filter @angkorgit/desktop tauri build	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:21
+ui	max(2px, ${((end - start) / total) * 100}%)	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/src/features/diff/DiffMinimap.tsx:193
+meta	pnpm --filter @angkorgit/desktop tauri dev	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:20
+meta	pnpm --filter @angkorgit/website preview	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:32
+ui	将 user.name 和 user.email 写入 ~/.gitconfig	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/src/features/settings/SettingsDialog.tsx:934
+meta	pnpm --filter @angkorgit/website images	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:33
+meta	pnpm --filter @angkorgit/desktop tauri	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:19
+meta	pnpm --filter @angkorgit/website build	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:31
+e2e	pnpm --filter @angkorgit/desktop dev	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	tests/e2e/playwright.config.ts:12
+meta	pnpm --filter @angkorgit/desktop dev	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:18
+meta	pnpm --filter @angkorgit/website dev	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	package.json:30
+ui	12px "JetBrains Mono", monospace	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/src/features/diff/VirtualDiff.tsx:68
+meta	tsc --noEmit && vite build	verify	含受保护片段（URL/哈希/路径/版本），译时须原样保留	apps/desktop/package.json:9
+website	Windows（PowerShell）	translate	属性文案（label），裸词须配 anchor	apps/website/src/components/Install.astro:63
+ui	v1.0.0	translate	属性文案（placeholder），裸词须配 anchor	apps/desktop/src/features/repository/RepoDialogs.tsx:199

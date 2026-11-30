@@ -79,10 +79,10 @@ function FolderRow<T>({
   onToggle: () => void;
   control: React.ReactNode;
 }) {
-  const chevron = <ChevronRight className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} />;
+  const chevron = <ChevronRight className={cn('size-[15px] shrink-0 transition-transform', open && 'rotate-90')} />;
   const label = (
     <>
-      <Folder className="size-3 shrink-0" />
+      <Folder className="size-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left font-medium">{folder.name}</span>
       <span className="text-[10px] text-faint">{folder.count}</span>
     </>
@@ -91,7 +91,7 @@ function FolderRow<T>({
     return (
       <button
         type="button"
-        className="flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-xs text-muted hover:bg-surface-raised"
+        className="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-xs text-muted hover:bg-surface-raised"
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={onToggle}
       >
@@ -103,12 +103,12 @@ function FolderRow<T>({
   return (
     <div
       data-tree-folder={folder.path}
-      className="group/folder flex w-full items-center gap-1.5 rounded-md py-1 pr-2 text-xs text-muted hover:bg-surface-raised"
+      className="group/folder flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-xs text-muted hover:bg-surface-raised"
       style={{ paddingLeft: 8 + depth * 14 }}
     >
       <button
         type="button"
-        aria-label={`${open ? 'Collapse' : 'Expand'} ${folder.name}`}
+        aria-label={`${open ? '折叠' : '展开'} ${folder.name}`}
         className="-mr-1 flex shrink-0 items-center"
         onClick={onToggle}
       >
@@ -197,7 +197,7 @@ export function FileTreeFoldButton({
   onFold: (mode: FileTreeFold['mode']) => void;
 }) {
   if (!state?.hasFolders) return null;
-  const label = state.allCollapsed ? 'Expand all folders' : 'Collapse all folders';
+  const label = state.allCollapsed ? '展开全部文件夹' : '折叠全部文件夹';
   return (
     <Hint label={label}>
       <Button

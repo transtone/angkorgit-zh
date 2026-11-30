@@ -2,16 +2,16 @@
 import Commit from './Commit.astro';
 
 const providers = [
-  { name: 'Claude Code', kind: 'CLI you already log into' },
-  { name: 'GitHub Copilot CLI', kind: 'CLI you already log into' },
-  { name: 'Codex', kind: 'CLI you already log into' },
-  { name: 'Gemini CLI', kind: 'CLI you already log into' },
-  { name: 'OpenCode', kind: 'CLI you already log into' },
-  { name: 'Anthropic', kind: 'API key' },
-  { name: 'OpenAI', kind: 'API key' },
-  { name: 'Gemini', kind: 'API key' },
-  { name: 'Ollama', kind: 'local, no key' },
-  { name: 'LM Studio', kind: 'local, no key' },
+  { name: 'Claude Code', kind: '你已登录的 CLI' },
+  { name: 'GitHub Copilot CLI', kind: '你已登录的 CLI' },
+  { name: 'Codex', kind: '你已登录的 CLI' },
+  { name: 'Gemini CLI', kind: '你已登录的 CLI' },
+  { name: 'OpenCode', kind: '你已登录的 CLI' },
+  { name: 'Anthropic', kind: 'API 密钥' },
+  { name: 'OpenAI', kind: 'API 密钥' },
+  { name: 'Gemini', kind: 'API 密钥' },
+  { name: 'Ollama', kind: '本地运行，无需密钥' },
+  { name: 'LM Studio', kind: '本地运行，无需密钥' },
 ];
 ---
 
@@ -19,8 +19,8 @@ const providers = [
   <div class="container-site rail-offset">
     <div class="grid items-start gap-12 lg:grid-cols-12">
       <div class="min-w-0 lg:col-span-6" data-reveal>
-        <p class="font-mono text-xs uppercase tracking-[0.18em] text-primary">AI, optional</p>
-        <h2 class="display mt-3 text-4xl leading-[1.02] sm:text-5xl">Uses the AI you <em>already</em> have.</h2>
+        <p class="font-mono text-xs uppercase tracking-[0.18em] text-primary">AI，可选</p>
+        <h2 class="display mt-3 text-4xl leading-[1.02] sm:text-5xl">使用你<em>已有</em>的 AI。</h2>
         <div class="mt-6 space-y-4 text-[17px] leading-relaxed text-muted">
           <p>
             AngKorGit doesn't ship a model or a token wallet. If you've got Claude Code, GitHub Copilot CLI, Codex,
@@ -28,13 +28,13 @@ const providers = [
             key to paste.
           </p>
           <p>
-            Or point it at an API key, or at Ollama on your own machine. Whatever you pick, requests go straight from
-            your computer to that provider. There is no server of mine in between.
+            或者指向 API 密钥，或指向你自己机器上的 Ollama。无论选哪个，请求都直接从
+            你的电脑发往该提供方，中间没有我的服务器。
           </p>
           <p>
-            What it's used for: a commit message from the staged diff, a plain-language explanation of a commit or a
-            conflict, a review of what you're about to commit, and a pull request description. Every one of those has
-            a Stop button.
+            它的用途：为暂存差异生成提交消息、用通俗语言解释某个提交或
+            冲突、审查你即将提交的内容，以及生成拉取请求描述。每一项都带
+            一个停止按钮。
           </p>
         </div>
       </div>
@@ -42,28 +42,28 @@ const providers = [
       <div class="min-w-0 lg:col-span-6" data-reveal style={{ '--reveal-delay': '120ms' }}>
         <div class="mock font-sans">
           <div class="mock-bar">
-            <span class="text-[10px] uppercase tracking-[0.12em] text-faint">Settings · AI</span>
+            <span class="text-[10px] uppercase tracking-[0.12em] text-faint">设置 · AI</span>
             <span class="ml-auto inline-flex items-center gap-1.5 text-[10px] text-success">
               <span class="h-1.5 w-1.5 rounded-full bg-success"></span> Reachable
             </span>
           </div>
           <div class="p-3">
-            <p class="text-[10px] uppercase tracking-[0.12em] text-faint">Detected on this machine</p>
+            <p class="text-[10px] uppercase tracking-[0.12em] text-faint">在本机检测到</p>
             <ul class="mt-2 grid gap-1.5 sm:grid-cols-2">
               {
-                providers.slice(0, 5).map((p, i) => (
+                providers.slice(0, 4).map((p, i) => (
                   <li class:list={['flex items-center gap-2 rounded-md border px-2.5 py-2', i === 0 ? 'border-primary/50 bg-primary/10' : 'border-border-subtle bg-background']}>
                     <span class="flex h-6 w-6 items-center justify-center rounded-md bg-surface-raised font-mono text-[10px] text-muted">&gt;_</span>
                     <span class="flex min-w-0 flex-col leading-tight">
                       <span class="truncate text-[11px] text-foreground">{p.name}</span>
                       <span class="truncate text-[9.5px] text-faint">{p.kind}</span>
                     </span>
-                    {i === 0 && <span class="ml-auto rounded bg-primary/20 px-1.5 text-[9px] font-medium text-primary">In use</span>}
+                    {i === 0 && <span class="ml-auto rounded bg-primary/20 px-1.5 text-[9px] font-medium text-primary">使用中</span>}
                   </li>
                 ))
               }
             </ul>
-            <p class="mt-4 text-[10px] uppercase tracking-[0.12em] text-faint">Or a provider</p>
+            <p class="mt-4 text-[10px] uppercase tracking-[0.12em] text-faint">或使用提供方</p>
             <ul class="mt-2 flex flex-wrap gap-1.5">
               {
                 providers.slice(4).map((p) => (
@@ -76,7 +76,7 @@ const providers = [
             <div class="mt-4 rounded-md border border-border-subtle bg-background p-2.5">
               <p class="text-[10px] uppercase tracking-[0.12em] text-faint">Commit message style</p>
               <div class="mt-1.5 flex items-center gap-2 text-[11px]">
-                <span class="rounded bg-surface-raised px-1.5 py-0.5 text-foreground">Conventional</span>
+                <span class="rounded bg-surface-raised px-1.5 py-0.5 text-foreground">约定式</span>
                 <span class="font-mono text-[10px] text-faint">feature/* → feat(scope):</span>
               </div>
             </div>

@@ -57,7 +57,7 @@ pub fn create(path: &str, name: &str, from_oid: Option<&str>, checkout: bool) ->
         Some(oid) => repo.find_commit(git2::Oid::from_str(oid)?)?,
         None => repo
             .head()
-            .map_err(|_| AppError::other("cannot branch: repository has no commits"))?
+            .map_err(|_| AppError::other("无法创建分支：仓库没有提交"))?
             .peel_to_commit()?,
     };
     repo.branch(name, &commit, false)?;
@@ -105,7 +105,7 @@ pub fn checkout_branch(path: &str, name: &str) -> AppResult<()> {
                 let local_oid = local
                     .get()
                     .target()
-                    .ok_or_else(|| AppError::other("branch has no target"))?;
+                    .ok_or_else(|| AppError::other("分支没有目标"))?;
                 if local_oid != remote_commit.id()
                     && repo.graph_descendant_of(remote_commit.id(), local_oid)?
                 {
@@ -124,7 +124,7 @@ pub fn checkout_branch(path: &str, name: &str) -> AppResult<()> {
 fn refuse_if_checked_out_elsewhere(repo: &Repository, branch: &str) -> AppResult<()> {
     match super::worktree::checked_out_elsewhere(repo, branch) {
         Some(location) => Err(AppError::other(format!(
-            "'{branch}' is already checked out in the worktree at {location}. Switch to that worktree to work on it, or check out a different branch here."
+            "“{branch}”已在位于 {location} 的工作树中检出。请切换到该工作树继续操作，或在此检出其他分支。"
         ))),
         None => Ok(()),
     }
@@ -202,6 +202,65 @@ pub(crate) fn set_orig_head(repo: &Repository, oid: git2::Oid) -> AppResult<()> 
     Ok(())
 }
 
+pub fn fast_forward(path: &str, target: &str, source: &str) -> AppResult<OpOutcome> {
+    let repo = super::repo::open(path)?;
+    if target.starts_with("refs/") && !target.starts_with("refs/heads/") {
+        return Err(AppError::other("目标必须是本地分支"));
+    }
+    let local_name = target.strip_prefix("refs/heads/").unwrap_or(target);
+    let target_ref = repo
+        .find_branch(local_name, BranchType::Local)?
+        .into_reference();
+    let refname = target_ref
+        .name()
+        .ok_or_else(|| AppError::other("目标分支名称无效"))?;
+    let target_oid = target_ref
+        .target()
+        .ok_or_else(|| AppError::other("目标必须是本地直接分支"))?;
+    let source_ref = if source.starts_with("refs/") {
+        repo.find_reference(source)?
+    } else {
+        resolve_branch_ref(&repo, source)?
+    };
+    let source_ref = source_ref.resolve()?;
+    if !source_ref
+        .name()
+        .is_some_and(|name| name.starts_with("refs/heads/") || name.starts_with("refs/remotes/"))
+    {
+        return Err(AppError::other("来源必须是本地或远端跟踪分支"));
+    }
+    let source_commit = source_ref.peel_to_commit()?;
+    refuse_if_checked_out_elsewhere(&repo, local_name)?;
+    if target_oid == source_commit.id() {
+        return Ok(OpOutcome {
+            status: "up_to_date".into(),
+            message: format!("{target} 已与 {source} 保持最新"),
+        });
+    }
+    if !repo.graph_descendant_of(source_commit.id(), target_oid)? {
+        return Err(AppError::other(format!(
+            "无法将 {target} 严格快进到 {source}：目标分支包含来源分支没有的提交"
+        )));
+    }
+    if repo.head()?.name() == Some(refname) {
+        let mut builder = CheckoutBuilder::new();
+        builder.safe();
+        repo.checkout_tree(source_commit.as_object(), Some(&mut builder))?;
+    }
+    // Refuse to overwrite a target moved by another process since the ancestor check.
+    repo.reference_matching(
+        refname,
+        source_commit.id(),
+        true,
+        target_oid,
+        &format!("fast-forward {target} to {source}"),
+    )?;
+    Ok(OpOutcome {
+        status: "fast_forward".into(),
+        message: format!("已将 {target} 快进到 {source}"),
+    })
+}
+
 pub fn merge(path: &str, branch: &str, no_ff: bool) -> AppResult<OpOutcome> {
     let repo = super::repo::open(path)?;
     let reference = resolve_branch_ref(&repo, branch)?;
@@ -214,7 +273,7 @@ pub fn merge(path: &str, branch: &str, no_ff: bool) -> AppResult<OpOutcome> {
     if analysis.is_up_to_date() {
         return Ok(OpOutcome {
             status: "up_to_date".into(),
-            message: format!("Already up to date with {branch}"),
+            message: format!("已与 {branch} 保持最新"),
         });
     }
 
@@ -228,7 +287,7 @@ pub fn merge(path: &str, branch: &str, no_ff: bool) -> AppResult<OpOutcome> {
         head_ref.set_target(target, &format!("fast-forward merge {branch}"))?;
         return Ok(OpOutcome {
             status: "fast_forward".into(),
-            message: format!("Fast-forwarded to {branch}"),
+            message: format!("已快进到 {branch}"),
         });
     }
 
@@ -238,7 +297,7 @@ pub fn merge(path: &str, branch: &str, no_ff: bool) -> AppResult<OpOutcome> {
     if index.has_conflicts() {
         return Ok(OpOutcome {
             status: "conflicts".into(),
-            message: format!("Merge of {branch} has conflicts to resolve"),
+            message: format!("合并 {branch} 存在待解决的冲突"),
         });
     }
 
@@ -260,7 +319,7 @@ pub fn merge(path: &str, branch: &str, no_ff: bool) -> AppResult<OpOutcome> {
     repo.cleanup_state()?;
     Ok(OpOutcome {
         status: "ok".into(),
-        message: format!("Merged {branch}"),
+        message: format!("已合并 {branch}"),
     })
 }
 
@@ -285,7 +344,7 @@ fn rebase_state_dir(repo: &Repository) -> std::path::PathBuf {
 fn paused_rebase() -> OpOutcome {
     OpOutcome {
         status: "conflicts".into(),
-        message: "Rebase paused on conflicts. Resolve them, then continue.".into(),
+        message: "变基因冲突暂停。请解决冲突后继续。".into(),
     }
 }
 
@@ -377,7 +436,7 @@ pub(crate) fn rebase_with_hooks(
     }
     Ok(OpOutcome {
         status: "ok".into(),
-        message: format!("Rebased onto {upstream}"),
+        message: format!("已变基到 {upstream}"),
     })
 }
 
@@ -494,7 +553,7 @@ pub(crate) fn rebase_continue_with_hooks(
         if index.has_conflicts() {
             return Ok(OpOutcome {
                 status: "conflicts".into(),
-                message: "Conflicts are still unresolved.".into(),
+                message: "冲突仍未解决。".into(),
             });
         }
     }
@@ -525,7 +584,7 @@ pub(crate) fn rebase_continue_with_hooks(
     }
     Ok(OpOutcome {
         status: "ok".into(),
-        message: "Rebase complete".into(),
+        message: "变基完成".into(),
     })
 }
 
@@ -589,14 +648,18 @@ fn stopped_step(repo: &Repository, rebase: &mut git2::Rebase<'_>, error: git2::E
     let short = commit.id().to_string()[..7].to_string();
     let summary = commit.summary().unwrap_or_default().to_string();
     let named = match paths.len() {
-        1 => format!("{} is", paths[0]),
-        2 => format!("{} and {} are", paths[0], paths[1]),
-        n if n <= 3 => format!("{}, {} and {} are", paths[0], paths[1], paths[2]),
-        n => format!("{}, {} and {} more files are", paths[0], paths[1], n - 2),
+        1 => paths[0].clone(),
+        2 => format!("{} 和 {}", paths[0], paths[1]),
+        n if n <= 3 => format!("{}、{} 和 {}", paths[0], paths[1], paths[2]),
+        n => format!("{}、{} 及另外 {} 个文件", paths[0], paths[1], n - 2),
     };
-    let it = if paths.len() == 1 { "it" } else { "them" };
+    let it = if paths.len() == 1 {
+        "该文件"
+    } else {
+        "这些文件"
+    };
     AppError::other(format!(
-        "The rebase stopped at {short} \"{summary}\" because {named} in the way. Move {it} aside or commit {it}, then continue the rebase."
+        "变基在提交 {short} \"{summary}\" 处停止，因为 {named} 阻碍了操作。请移走或提交{it}，然后继续变基。"
     ))
 }
 
@@ -653,7 +716,7 @@ pub fn rebase_commits(path: &str, base: &str) -> AppResult<Vec<CommitInfo>> {
     loop {
         if current.parent_count() > 1 {
             return Err(AppError::other(format!(
-                "'{}' is a merge commit — interactive rebase across merges isn't supported",
+                "“{}”是一个合并提交——不支持跨合并的交互式变基",
                 current.summary().unwrap_or("")
             )));
         }
@@ -664,13 +727,11 @@ pub fn rebase_commits(path: &str, base: &str) -> AppResult<Vec<CommitInfo>> {
             head_oid,
         ));
         if commits.len() > MAX_INTERACTIVE_COMMITS {
-            return Err(AppError::other(
-                "the rebase range is too large — pick a closer base commit",
-            ));
+            return Err(AppError::other("变基范围过大——请选择更近的基础提交"));
         }
-        let parent = current.parent(0).map_err(|_| {
-            AppError::other("the selected base is not a first-parent ancestor of HEAD")
-        })?;
+        let parent = current
+            .parent(0)
+            .map_err(|_| AppError::other("所选基础提交不是 HEAD 的第一父级祖先"))?;
         if parent.id() == base_oid {
             break;
         }
@@ -680,7 +741,7 @@ pub fn rebase_commits(path: &str, base: &str) -> AppResult<Vec<CommitInfo>> {
 }
 
 fn uncommitted_changes() -> AppError {
-    AppError::other("working tree has uncommitted changes — commit or stash them first")
+    AppError::other("工作区有未提交的更改——请先提交或暂存")
 }
 
 fn ensure_tracked_clean(repo: &Repository) -> AppResult<()> {
@@ -744,21 +805,16 @@ pub(crate) fn rebase_interactive_with_hooks(
     let mut seen = std::collections::HashSet::new();
     for entry in todo {
         if !allowed.contains(entry.oid.as_str()) {
-            return Err(AppError::other(
-                "the rebase plan contains a commit outside the rebase range",
-            ));
+            return Err(AppError::other("变基计划包含变基范围之外的提交"));
         }
         if !seen.insert(entry.oid.as_str()) {
-            return Err(AppError::other("the rebase plan lists a commit twice"));
+            return Err(AppError::other("变基计划中某个提交出现了两次"));
         }
         if !matches!(
             entry.action.as_str(),
             "pick" | "reword" | "squash" | "fixup" | "drop"
         ) {
-            return Err(AppError::other(format!(
-                "unknown rebase action: {}",
-                entry.action
-            )));
+            return Err(AppError::other(format!("未知的变基操作：{}", entry.action)));
         }
     }
 
@@ -775,7 +831,7 @@ pub(crate) fn rebase_interactive_with_hooks(
         let mut index = repo.cherrypick_commit(&commit, &parent, 0, None)?;
         if index.has_conflicts() {
             return Err(AppError::Conflict(format!(
-                "'{}' would conflict at this position — reorder or drop it (nothing was changed)",
+                "“{}”在此位置会产生冲突——请重新排序或丢弃它（未做任何更改）",
                 commit.summary().unwrap_or("")
             )));
         }
@@ -784,7 +840,7 @@ pub(crate) fn rebase_interactive_with_hooks(
         if squashing {
             if !built_any {
                 return Err(AppError::other(
-                    "cannot squash the first commit — there is no earlier commit to fold it into",
+                    "无法压缩第一个提交——没有更早的提交可供合并",
                 ));
             }
             let message = if entry.action == "fixup" {
@@ -879,7 +935,7 @@ pub fn cherry_pick(path: &str, oid: &str, record_origin: bool) -> AppResult<OpOu
     if index.has_conflicts() {
         return Ok(OpOutcome {
             status: "conflicts".into(),
-            message: "Cherry-pick has conflicts to resolve".into(),
+            message: "拣选存在待解决的冲突".into(),
         });
     }
 
@@ -904,13 +960,13 @@ pub fn cherry_pick(path: &str, oid: &str, record_origin: bool) -> AppResult<OpOu
     repo.cleanup_state()?;
     Ok(OpOutcome {
         status: "ok".into(),
-        message: format!("Cherry-picked {}", &oid[..8.min(oid.len())]),
+        message: format!("已拣选 {}", &oid[..8.min(oid.len())]),
     })
 }
 
 pub fn cherry_pick_many(path: &str, oids: &[String], record_origin: bool) -> AppResult<OpOutcome> {
     if oids.is_empty() {
-        return Err(AppError::other("no commits to cherry-pick"));
+        return Err(AppError::other("没有可拣选的提交"));
     }
     if oids.len() == 1 {
         return cherry_pick(path, &oids[0], record_origin);
@@ -922,13 +978,13 @@ pub fn cherry_pick_many(path: &str, oids: &[String], record_origin: bool) -> App
             let remaining = oids.len() - applied - 1;
             let rest = match remaining {
                 0 => String::new(),
-                1 => "; 1 more commit is waiting".into(),
-                n => format!("; {n} more commits are waiting"),
+                1 => "；另有 1 个提交正在等待".into(),
+                n => format!("；另有 {n} 个提交正在等待"),
             };
             return Ok(OpOutcome {
                 status: "conflicts".into(),
                 message: format!(
-                    "Cherry-picked {applied} of {} commits. {short} has conflicts to resolve{rest}",
+                    "已拣选 {applied}/{} 个提交。{short} 存在待解决的冲突{rest}",
                     oids.len()
                 ),
             });
@@ -936,7 +992,7 @@ pub fn cherry_pick_many(path: &str, oids: &[String], record_origin: bool) -> App
     }
     Ok(OpOutcome {
         status: "ok".into(),
-        message: format!("Cherry-picked {} commits", oids.len()),
+        message: format!("已拣选 {} 个提交", oids.len()),
     })
 }
 
@@ -947,7 +1003,7 @@ pub fn reset(path: &str, oid: &str, mode: &str) -> AppResult<()> {
         "soft" => ResetType::Soft,
         "mixed" => ResetType::Mixed,
         "hard" => ResetType::Hard,
-        _ => return Err(AppError::other(format!("unknown reset mode: {mode}"))),
+        _ => return Err(AppError::other(format!("未知的重置模式：{mode}"))),
     };
     repo.reset(&obj, kind, None)?;
     Ok(())

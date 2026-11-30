@@ -23,6 +23,14 @@ craftsmanship from Cambodia 🇰🇭.
 - Keyboard-first (⌘K palette), beginner-friendly (visual conflict resolver, confirm
   dialogs, undo/redo), performance-first (virtualized graph & diffs, 100k-commit repos stay smooth)
 
+## Fork patch maintenance
+
+Before merging upstream or restoring fork enhancements, read [FEATURES.md](docs/local-customizations/FEATURES.md): the agreed principles, feature list and merge sequence live there. Upstream merging and enhancement adaptation are manual; do not add isolated upstream-sync files. Automatic upstream detection/localization PR workflows have been removed. CI and Website run only by manual dispatch; `release-zh.yml` runs only on pushed `vX.Y.Z` tags, validates manifest versions, runs tests and builds/signs Windows packages. Website `SITE_URL` derives from the current repository owner/name; enable Pages with Source **GitHub Actions**. See [maintenance entry](docs/local-customizations/README.md#发布与网站维护), including the partial-fetch CI fixture requirements. Translation uses `bun run localize --repo <source-directory>` (`scripts/localize.mjs`), only edits local translation files and pending report, and never runs Git or changes versions/release URLs. Run `bun run test:localize` for its regression tests.
+
+The sole authoritative translation catalog is `zh-dict/zh-CN.json`, a JSON object keyed by stable semantic IDs. Each value has required string `source` and `target`, optional string arrays `scopes` and `previousTargets`, optional regex string `anchor`, optional `mode: 'whole'`, and optional `locations: [{file: string, component?: string, attribute?: string}]`. Keep English, Chinese and locations in that one file; every new or changed UI string, including remote-ref status copy, must register/update its catalog entry alongside source. The 1478 migrated TSV rules use stable generated keys and retain their scopes/anchor/mode behavior. Context-specific UI entries use TypeScript/TSX AST-based exact file/component/JSX attribute locations with unique matching, never line numbers or replacements of unrelated code. In `apps/desktop/src/features/inspector/CommitDetails.tsx`, the `ChangeFilter` title maps `Show all files` to `显示全部变更`; other global uses remain `显示全部文件`. Known obsolete translations listed in `previousTargets` may be corrected only within the located context; unknown English or Chinese changes require review, not blind overwrites. Generated, Git-ignored `zh-dict/pending.tsv` is a non-authoritative report of candidates, drift and unresolved/ambiguous locations. `bun run check:dict` validates the JSON schema, anchors, locations, duplicates and overlaps. Optional `--dict-dir <directory>` selects the catalog/report directory. Localization edits source during maintenance and introduces no runtime i18n. See [Localization.md](docs/Localization.md) for examples.
+
+Risk control is a functional-enhancement subclass: telemetry must be disabled; domestic avatars, updates, fetch, AI, self-hosted services and auxiliary credentials are allowed. Product-login gates are distinct from optional service credentials. Earlier GUIDANCE/WORKFLOW documents are historical drafts, not competing process definitions.
+
 ## 2. Tech stack
 
 | Layer | Choice | Notes |
@@ -38,7 +46,9 @@ craftsmanship from Cambodia 🇰🇭.
 | Key libs | @tanstack/react-virtual, react-resizable-panels, cmdk, sonner, @xterm/xterm, highlight.js (lib/core + 26 langs) | |
 | Rust deps | tauri-plugin-dialog/opener, portable-pty, keyring 3, notify-debouncer-mini, reqwest (rustls), which 7, base64, thiserror, same-file (hook paths by file identity); tempfile for atomic rebase baseline writes and tests | |
 
-## 3. Monorepo layout (pnpm workspaces)
+## 3. Monorepo layout (Bun workspaces)
+
+The Chinese fork uses Bun 1.4.4 (`packageManager: bun@1.4.4`) for workspace scripts, CI and releases. Install with `bun install --frozen-lockfile`; commit `bun.lock`. `trustedDependencies` owns install-script approvals. `pnpm-lock.yaml` and `pnpm-workspace.yaml` remain for upstream compatibility; active installs use `bun.lock`. For the command table below, use `bun run <script>` instead of historical `pnpm <script>`; use `bun install` for installation.
 
 ```
 angkorgit/
@@ -47,6 +57,9 @@ angkorgit/
 ├── pnpm-workspace.yaml        ← apps/*, packages/*
 ├── tsconfig.base.json         ← strict TS + path aliases for both packages
 ├── vitest.config.ts           ← unit tests live at repo root (tests/unit)
+│                       tests/unit imports use package names, never physical node_modules
+│                       paths; vitest.config.ts resolves desktop dependencies via createRequire
+│                       so clean Bun installs work with either hoisted or isolated layouts.
 ├── apps/desktop/              ← THE app (@angkorgit/desktop)
 │   ├── index.html · vite.config.ts · tailwind.config.ts · postcss.config.js
 │   ├── src/                   ← React frontend (see §6)
@@ -256,6 +269,12 @@ no build step for packages).
 | `pnpm website:build` / `pnpm website:preview` | build / preview the static site |
 | `pnpm website:images` | regenerate WebP screenshots + og.png from `docs/assets` (sharp) |
 | `pnpm icons` | regenerate placeholder icons (then `tauri icon` for .icns/.ico) |
+
+**验证门禁（功能与版本变更必须遵守）：**
+- 功能完成前，先更新受影响行为的单元/E2E 测试；UI 交互、页面状态或用户流程变更必须运行相关 E2E，不能以 typecheck 或单测代替。
+- 交付前运行 `bun run check:copy`、`bun run check:dict`、`bun run typecheck`、`bun run test`、`bun run test:localize` 和 `bun run test:e2e`。仅当改动范围明确不影响某项时才可跳过，并说明原因；Rust 改动另运行 fmt、clippy 和相关 cargo tests。
+- 更新版本号或创建/推送版本 tag 前，必须运行 `.github/workflows/release-zh.yml` 中全部验证步骤（含 E2E）；不得把“CI 会测”当作跳过本地验证的理由。若环境不支持某项，明确列为未验证，不得宣称验证通过。
+- 测试失败先修复或确认是环境问题；重试通过仍需报告首次失败和复测结果，不得把 flaky 记为首轮全绿。
 
 **Build gotchas (important):**
 - **Quit the running app before `tauri:build`** — the `.dmg` bundler script is flaky while the app runs (the `.app` itself still builds).
@@ -607,6 +626,13 @@ core/
 ├── remote.rs         ← credential chain (see below), add/edit/remove/list remotes (add refuses a
 │                       duplicate name; the sidebar fetches the new remote in the same action, issue #26),
 │                       fetch/pull/push(+branch param)/clone,
+│                       FETCH TAGS: local tags and each remote's tags have independent refs.
+│                       History returns remoteTag decorations with an explicit remote source;
+│                       graph/details merge only the same tag name on the SAME commit, with
+│                       one cloud for any remote, no local monitor, hover lists all sources.
+│                       Same-name tags on different commits MUST both remain visible. Fetch
+│                       never replaces an existing local tag with another remote's tag.
+│                       Tests: tests/fetch_history_race.rs, remoteTagGroups, remoteTags E2E.
 │                       PULL MODE (issue #18): pull(path, remote, mode) — Some("rebase")
 │                       rebases the local commits onto the upstream, Some("merge") merges,
 │                       None follows the repo's effective `pull.rebase` (git semantics:
@@ -1732,17 +1758,18 @@ features/
 │                           bg-primary/10 replaced bg-surface/95 when selected and rows scrolled
 │                           visibly under it;
 │                           GraphRow (per-row SVG lanes; REF CHIPS: groupRefs merges
-│                           local+remote of the same name, DROPS 'head' refs when a local
+│                           local+live remote of the same name, keeps stale remote refs separate,
+│                           shows remote-only chips with their remote prefix, DROPS 'head' refs when a local
 │                           branch sits on the commit (the tick on that chip is the HEAD
 │                           mark) and renders a primary "HEAD" chip only when detached,
 │                           sorts local → remote → tag → stash; STASH rows (any ref of
 │                           kind 'stash'): the node is an Archive glyph in the lane color
 │                           with a dashed inner outline instead of the avatar (role img,
 │                           aria "Stash"), the chip is neutral + border-dashed with the
-│                           message as label CAPPED at max-w-[11rem] and WITHOUT the
-│                           hover:shrink-0 expansion branch chips get — a "WIP on main:
-│                           <hash> <summary>" stash grew over the graph and the message
-│                           column on hover (owner 2026-09-07); the full message lives in
+│                           message as label CAPPED at max-w-[11rem]. Reference chips never use
+│                           hover:shrink-0, so hovering
+│                           never grows the reference cell; the original chip and "+n" badge
+│                           stay in place. The full stash message lives in
 │                           the title —, double-click does nothing (row click selects and
 │                           the Inspector shows the stash files), right-click on the chip
 │                           OR the row (onContextMenu routes a commit carrying a stash ref
@@ -1752,23 +1779,32 @@ features/
 │                           chips by ESTIMATED width (6.4px/char + padding + 14px per
 │                           icon) reserving room for the "+n" badge — a lone chip may
 │                           still ellipsize if longer than the column, never two
-│                           crushed chips; the "+n" badge is NOT decoration (user report
-│                           2026-09-11: "+1 — I don't know what that is"): it is a
-│                           role=button (aria "n more refs", title lists them); when a
-│                           row has folded refs the WHOLE RefCell span becomes the
+│                           crushed chips; the "+n" badge is a static role=note count with
+│                           default cursor and no click/double-click/context-menu behavior.
+│                           Row handlers ignore these gestures on the count; hover remains.
+│                           When a row has folded refs the WHOLE RefCell span becomes the
 │                           trigger of a design-system HoverCard (Radix hover-card,
-│                           openDelay 200 / closeDelay 150, clicking the badge also opens
-│                           it via the controlled `more` state) whose content
-│                           (data-more-refs) is a flex-col panel that OVERLAYS THE ROW —
-│                           sideOffset −ROW_HEIGHT and alignOffset −5 put its first chip
-│                           exactly on top of the row's first chip (e2e measures ≤2px) —
-│                           and stacks EVERY group one per line, GitKraken-style
-│                           (owner screenshot 2026-09-11), rendered with the SAME
-│                           RefChip component the row uses — double-click checks out /
-│                           resets, right-click opens the ref menu, identical titles; a
-│                           click-to-menu list and then a floating card under the badge
-│                           were built first and REPLACED ("should display like
-│                           GitKraken when hover"); the content stopPropagation()s
+│                           openDelay 200 / closeDelay 150, controlled `more` state).
+│                           The panel renders
+│                           content (data-more-refs) in an independent transparent Portal over
+│                           the original chip, measuring its actual position to align the first
+│                           item's top-left exactly. Overlay chips alone use opaque lane tints
+│                           composited with the theme surface; no rectangular panel background.
+│                           No panel border, shadow, padding or animation.
+│                           Hide original chips while open without changing their layout or +N.
+│                           Keep bounded width/height and scrolling. Show all groups
+│                           one per line with the SAME RefChip component and preserve its
+│                           double-click checkout/reset and right-click ref menu. A ref menu
+│                           opened from ANY chip pins its source panel until that menu closes;
+│                           only row context menus preserve the target's hover background;
+│                           ref menus do not highlight rows. Neither changes selection.
+│                           Context menus use z-60 above the reference HoverCard at z-50.
+│                           pointer/focus leaving for the menu cannot dismiss the source panel. Disable
+│                           native titles on the open trigger and panel content so browser
+│                           tooltips cannot cover the panel; keep the concise tag-status
+│                           summaries. Regression tests cover stable chip/badge positions,
+│                           exact top-left overlay alignment, tooltip suppression and menu actions.
+│                           The content stopPropagation()s
 │                           click/dblclick/contextmenu because React portals bubble
 │                           synthetic events to the row and would select it; the ref
 │                           menu (refMenu carries
@@ -1798,7 +1834,47 @@ features/
 │                           text; data-lane-chip=<lane>) instead of the kind tones (local green,
 │                           remote blue, tag primary) — a green `demo ✓` on an orange lane did
 │                           not say which line it was; the icons still tell local/remote/tag
-│                           apart; stash chips stay neutral and dashed; the chip→node connector
+│                           apart; stale remote-tracking refs use neutral gray, a dashed border and
+│                           CloudOff, with “过期的远程跟踪分支” and the full remote-prefixed name
+│                           in the tooltip. Repository open and relevant ref/fetch/push changes trigger
+│                           an authenticated read-only remote check. Starting a check preserves
+│                           last-known visual evidence.
+│                           A failed remote makes its tag status unknown but retains its last
+│                           confirmed stale branch markings; failure never proves deletion.
+│                           Apply each remote's result independently as it completes, with
+│                           query signature and path/generation guards so
+│                           older responses cannot overwrite newer checks or another project.
+│                           Graph and sidebar ref menus offer
+│                           “删除远程跟踪引用” only for confirmed stale refs. Deletion rechecks
+│                           remote absence, locks the selected local ref, checks its expected OID
+│                           under that lock and removes only that tracking ref, then refreshes.
+│                           TAG SOURCES: graph and commit details use actual local/remoteTag
+│                           decorations. Merge sources only by commit + tag name, no local
+│                           monitor, one cloud for any remote, hover lists concrete source names.
+│                           Same-name remote tags on different commits remain separate.
+│                           Sidebar local-tag status still uses repository/TagRemoteStatus.tsx.
+│                           Compare direct refs/tags OIDs, including annotated metadata
+│                           and signatures, never peeled targets; TagInfo.refOid must survive
+│                           refresh signatures. Store results per remote with checkedAt/error.
+│                           Local-tag push/delete use pickRemote(remotes, HEAD tracking
+│                           branch); status probes do not determine graph source icons.
+│                           remote::ref_status shares one authenticated read-only connection
+│                           for tracking refs and tags. Local-tag menus keep one direct
+│                           “推送到远端” action, disabled when that target already has the tag.
+│                           All graph and sidebar tags offer immediate deletion by the selected
+│                           tag name and commit, removing only its corresponding sources.
+│                           Same-name tags on other commits are preserved; no confirmation or
+│                           success toast. Failed sources remain visible and errors are reported.
+│                           Toolbar “推送（含标签）” keeps the original selected default remote
+│                           and handler without overriding remote selection. Preserve last-known
+│                           tag status while refreshing; a failed result becomes unknown only
+│                           for that remote. New UI copy must be registered
+│                           in zh-dict/zh-CN.json. Source anchors and validation commands live in
+│                           docs/local-customizations/06-remote-ref-status.md; the regression
+│                           entry is tests/e2e/tagPushUpstream.spec.ts for upstream graph/sidebar
+│                           push selection, toolbar defaults and absence of extra status menus.
+│                           Current new test results must be recorded only after actual verification.
+│                           Stash chips stay neutral and dashed; the chip→node connector
 │                           is 1.5px at 0.85 opacity (was 1px/0.45); a remote-only chip
 │                           whose base name matches an existing local branch is
 │                           SEPARATED (local and origin sit on different commits;
@@ -4680,18 +4756,17 @@ agent, "Generated with/by", 🤖 — while leaving real people's
 - **Local**: `pnpm tauri:build` → `AngKorGit.app` + `AngKorGit_x.y.z_aarch64.dmg`;
   `pnpm install:mac` installs. Locally-built apps aren't Gatekeeper-quarantined; shared
   dmg recipients need right-click → Open (unsigned).
-- **CI** (`.github/workflows/ci.yml`): frontend typecheck+unit+build · Playwright ·
+- **CI** (`.github/workflows/ci.yml`): manual dispatch only; frontend typecheck+unit+build · Playwright ·
   Rust fmt/clippy/test on ubuntu+macos+windows.
+- **Chinese release** (`.github/workflows/release-zh.yml`): only version-tag pushes
+  (`vX.Y.Z`) trigger verification, Windows build and publication. The version comes
+  from the tag and must match all application manifests. No manual version input or dry run.
 - **Website** (`.github/workflows/website.yml`): builds the Astro site (re-runs
   `website:images`) and deploys to **GitHub Pages** via `actions/deploy-pages`.
   The install-section version is fetched from the latest GitHub release at build
-  time (`site.ts`, hardcoded fallback). Triggers: push to main (website paths),
-  release published, nightly cron, manual dispatch. **Gotcha**: release-published
-  runs execute on the tag ref — even with a `v*` tag policy on the github-pages
-  environment (added 2026-08-09), Pages was observed to keep serving the older
-  main-ref deployment despite the tag deployment reporting success. The nightly
-  cron (runs on main) self-heals this; for an instant flip after publishing a
-  release, manually dispatch the Website workflow. Pages CDN caches HTML for
+  time (`site.ts`, hardcoded fallback). Manual dispatch only; branch pushes, PRs,
+  releases and schedules do not automatically run workflows. Dispatch Website when
+  the published site needs an update. Pages CDN caches HTML for
   10 min (`max-age=600`) with no owner-facing purge.
   Served at `https://angkorgit.app/` (custom domain; `public/CNAME` holds it and the
   workflow pins `SITE_URL=https://angkorgit.app`, `SITE_BASE=/`). Repo must have Pages

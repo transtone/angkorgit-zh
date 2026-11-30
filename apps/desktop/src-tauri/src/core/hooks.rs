@@ -282,9 +282,7 @@ fn hook_git(cwd: &Path) -> Result<GitCli, String> {
     let path_env = search_path(None);
     let Ok(git) = which::which_in("git", Some(&path_env), cwd) else {
         return Err(
-            "Git hooks did not run because the git command line tool was not found. Install \
-             Git 2.36 or newer to run them."
-                .to_string(),
+            "未找到 Git 命令行工具，Git 钩子未运行。请安装 Git 2.36 或更高版本。".to_string(),
         );
     };
     match git_version(&git) {
@@ -296,12 +294,10 @@ fn hook_git(cwd: &Path) -> Result<GitCli, String> {
             Ok(git)
         }
         Some((major, minor)) => Err(format!(
-            "Git hooks did not run because git {major}.{minor} is too old. Git 2.36 or newer is \
-             needed to run them."
+            "git {major}.{minor} 版本过旧，Git 钩子未运行。需要 Git 2.36 或更高版本。"
         )),
         None => Err(format!(
-            "Git hooks did not run because {} did not report a version. Git 2.36 or newer is \
-             needed to run them.",
+            "{} 未返回版本信息，Git 钩子未运行。需要 Git 2.36 或更高版本。",
             git.display()
         )),
     }
@@ -356,13 +352,12 @@ fn pick_runner(
     }
     let (major, minor) = git.version;
     let input = if name == PRE_PUSH {
-        "the refs being pushed"
+        "待推送的引用"
     } else {
-        "the rewritten commits"
+        "重写后的提交"
     };
     Err(format!(
-        "The {name} hook did not run because git {major}.{minor} cannot hand it {input}. Git \
-         2.40 or newer is needed to run it."
+        "git {major}.{minor} 无法向 {name} 钩子传递{input}，钩子未运行。需要 Git 2.40 或更高版本。"
     ))
 }
 
@@ -532,11 +527,8 @@ fn run_watched(
             }
         }
     };
-    let child = spawned.map_err(|e| {
-        AppError::other(format!(
-            "The {name} hook could not run: failed to launch: {e}"
-        ))
-    })?;
+    let child =
+        spawned.map_err(|e| AppError::other(format!("{name} 钩子无法运行：启动失败：{e}")))?;
     let piped = match runner {
         Runner::Direct(_) => input.unwrap_or(""),
         Runner::Git(_) => "",
@@ -684,9 +676,7 @@ impl CommitHooks {
         }
         let cleaned = cleanup_message(&edited);
         if cleaned.is_empty() {
-            return Err(AppError::other(
-                "The commit-msg hook left an empty commit message.",
-            ));
+            return Err(AppError::other("commit-msg 钩子留下了空的提交信息。"));
         }
         Ok(cleaned)
     }
@@ -1407,7 +1397,7 @@ mod tests {
             panic!("an old git without a hook file must not run the hook");
         };
         assert!(warning.contains("git 2.39"), "{warning}");
-        assert!(warning.contains("Git 2.40 or newer"), "{warning}");
+        assert!(warning.contains("Git 2.40 或更高版本"), "{warning}");
     }
 
     fn temp_repo(name: &str) -> (PathBuf, Repository) {

@@ -30,9 +30,9 @@ const current = links.find((l) => l.slug === slug);
   <Header />
   <main id="main" class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
     <div class="flex items-center gap-2 text-sm text-muted">
-      <a href="/" class="transition-colors hover:text-primary">Home</a>
+      <a href="/" class="transition-colors hover:text-primary">首页</a>
       <span>/</span>
-      <a href="/docs/" class="transition-colors hover:text-primary">Docs</a>
+      <a href="/docs/" class="transition-colors hover:text-primary">文档</a>
       <span>/</span>
       <span class="text-faint">{current?.label ?? slug}</span>
     </div>
@@ -57,7 +57,7 @@ const current = links.find((l) => l.slug === slug);
     <div class="mt-8 grid gap-10 lg:grid-cols-[220px_1fr]">
       <aside class="hidden lg:block">
         <nav class="sticky top-8">
-          <p class="font-mono text-xs uppercase tracking-wider text-faint">Docs</p>
+          <p class="font-mono text-xs uppercase tracking-wider text-faint">文档</p>
           <ul class="mt-4 space-y-1">
             {
               links.map((link) => (
@@ -85,7 +85,7 @@ const current = links.find((l) => l.slug === slug);
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.91c.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.75 2.69 1.25 3.34.95.1-.74.4-1.25.72-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.24 2.76.12 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.2.68.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z" />
             </svg>
-            View on GitHub
+            在 GitHub 上查看
           </a>
         </nav>
       </aside>

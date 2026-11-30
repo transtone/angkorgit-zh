@@ -21,8 +21,8 @@ pub mod test_api {
     pub use crate::core::blame::blame_file;
     pub use crate::core::branch::{
         can_fast_forward, checkout_branch, checkout_detached, cherry_pick, cherry_pick_many,
-        create as branch_create, list as branches, merge, rebase, rebase_abort, rebase_commits,
-        rebase_continue, rebase_interactive, reset,
+        create as branch_create, fast_forward as branch_fast_forward, list as branches, merge,
+        rebase, rebase_abort, rebase_commits, rebase_continue, rebase_interactive, reset,
     };
     pub use crate::core::commit::{amend, commit, merge_message, revert, reword};
     pub use crate::core::conflict::{
@@ -49,8 +49,10 @@ pub mod test_api {
     pub use crate::core::post_hooks;
     pub use crate::core::pull_preview::pull_preview;
     pub use crate::core::remote::{
-        add as remote_add, checkout_remote_ref, fetch, group_update, group_update_controlled,
-        list as remote_list, pull, push, push_specs, push_tag,
+        add as remote_add, checkout_remote_ref, delete_stale_ref as remote_delete_stale_ref, fetch,
+        group_update, group_update_controlled, list as remote_list, pull, push, push_specs,
+        push_tag, ref_status as remote_ref_status, stale_refs as remote_stale_refs,
+        tag_delete_sources, RemoteRefStatus, RemoteTagStatus, TagSyncStatus,
     };
     pub use crate::core::repo::{
         cleanup_state, discover, info as repo_info, init, ref_fingerprint, set_config, status,
@@ -186,6 +188,7 @@ pub fn run() {
             commands::branch_rename,
             commands::branch_checkout,
             commands::checkout_detached,
+            commands::branch_fast_forward,
             commands::branch_merge,
             commands::merge_abort,
             commands::branch_rebase,
@@ -201,6 +204,9 @@ pub fn run() {
             commands::remote_edit,
             commands::remote_remove,
             commands::remote_fetch,
+            commands::remote_ref_status,
+            commands::remote_stale_refs,
+            commands::remote_delete_stale_ref,
             commands::remote_pull,
             commands::pull_preview,
             commands::repository_group_update,
@@ -210,6 +216,7 @@ pub fn run() {
             commands::remote_pull_branch,
             commands::remote_push,
             commands::remote_push_tag,
+            commands::remote_delete_tag,
             commands::stash_list,
             commands::stash_create,
             commands::stash_apply,
@@ -220,6 +227,7 @@ pub fn run() {
             commands::tag_list,
             commands::tag_create,
             commands::tag_delete,
+            commands::tag_delete_sources,
             commands::submodule_list,
             commands::submodule_update,
             commands::worktree_list,
@@ -269,7 +277,7 @@ pub fn run() {
             commands::file_blame,
         ])
         .build(tauri::generate_context!())
-        .expect("error while running AngKorGit");
+        .expect("运行 AngKorGit 时出错");
 
     app.run(|app, event| {
         #[cfg(target_os = "macos")]

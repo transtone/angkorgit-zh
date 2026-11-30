@@ -1,72 +1,70 @@
-# Roadmap
+# 路线图
 
-Updated for v0.28.0 (November 2026). [CHANGELOG.md](../CHANGELOG.md) is the
-authoritative record of what shipped in each release; this file tracks
-direction.
+更新至上游 v0.28.0（2026 年 11 月），保留中文版定制。各版本的已发布变更见 [CHANGELOG.md](../CHANGELOG.md)；此处记录功能方向，中文版安装包以[本仓库发行页面](https://github.com/transtone/angkorgit-zh/releases)为准。
 
-## Shipped (0.1.0 → 0.28.0)
+## 已实现（0.1.0 → 0.28.0）
 
-- [x] Repository: open, clone (with progress), recents, search, repository tabs (drag to reorder)
-- [x] Commit: stage files, hunks, and individual lines; unstage, commit, amend; per-repo commit drafts; multi-select in the working copy with bulk stage/unstage/stash/discard; discard for staged files; path filter over changed files and commit files
-- [x] History: virtualized animated graph, find in graph by message, hash or author with an n of m stepper (the lanes never collapse), branch filter, refs/tags/HEAD/merges, file history with a one-click jump to the whole commit
-- [x] Branch: create, delete, rename, checkout (incl. remote), merge, rebase (+continue/abort), interactive rebase (reorder/reword/squash/fixup/drop), cherry-pick (single or multi-commit, optional "(cherry picked from commit …)" reference), reset (soft/mixed/hard) — explicit merges always record a merge commit; abort merge from the commit box
-- [x] Remote: fetch, pull, push, force push, push a branch straight from its tip commit's menu, push/fetch tags, background auto fetch
-- [x] Conflicts: visual resolver — aligned A/B panes with line numbers, one take-all checkbox per side (mixed while partly picked) plus hover-to-pick lines that land in file order, a Result pane with in-place editing and its own line numbers behind a draggable split, keyboard control (↑/↓, A/B, ⌘⏎), conflict and file navigation that opens the next conflicted file after each save, guards against losing picks and hand edits, AI explanations
-- [x] Worktrees: sidebar section with branch/dirty/missing state, open any worktree as its own tab, create from a branch or commit into a sibling folder, safe remove and prune, branches held elsewhere marked in the sidebar and graph
-- [x] Stash: create (whole tree or chosen files), apply, pop (one click from the toolbar), drop; stashes as rows in the graph with their own node and menu; apply single files from a stash · Tags: create (annotated/lightweight), delete, checkout · Submodules: list & update
-- [x] Built-in PTY terminal at repo root; built-in file editor
-- [x] Diff: inline & side-by-side, syntax highlight, word diff, image diff, find in diff (⌘F), minimap, previous/next change and file navigation (N/P, [/]), opens directly at the first change (no scroll animation), reloads live as the file changes on disk, file history one click from the header; → / ↑ ↓ / ← walk from the graph into a commit's files and back
-- [x] Settings: sixteen themes (Angkor Dusk default) with accents & zoom, identity profiles (repo-local) with linked accounts, SSH key management & generation, hosting accounts with verified tokens (Secret Service on Linux, missing tokens flagged), AI providers & commit style, keyboard reference
-- [x] Sidebar: accordion sections with pinned headers and collapse-all, row menus on hover and right-click everywhere, empty-state cards; graph display options and column headers; welcome page with keyboard navigation and missing-folder detection
-- [x] AI: provider-agnostic (OpenAI, Anthropic, Gemini, Ollama, LM Studio) plus installed AI CLIs (Claude Code, GitHub Copilot CLI, Codex, Gemini CLI, OpenCode, Antigravity, Cursor CLI) — commit messages, diff/conflict explanations, PR descriptions, review of the staged changes, of one file from its diff, or of a whole commit, with team conventions (global + per-repo `.angkorgit/review.md`), structured answers (findings by severity, verdict, quoted lines that jump to the code), background execution with stop, full-size reading views
-- [x] Undo/redo for recent operations; drag-and-drop merge/rebase
-- [x] Auto-update: pull-based from GitHub releases, signature-verified
-- [x] Commit signing: SSH and GPG, driven by existing git config (commit.gpgSign, gpg.format, user.signingKey) — covers commit, amend, merge
-- [x] Pull requests: sidebar list, checkout and in-app create with reviewer selection for GitHub, GitLab (incl. self-hosted) and Bitbucket Cloud, through the connected account; browser fallback without one
-- [x] Graph search: message text, a hash or prefix, and author all find matches in the full graph, centered and highlighted, with an n of m control; ⌘F focuses the search
-- [x] Command line: `angkorgit` / `akg` installed from Settings — open the current folder, a path, or clone by URL or owner/repo into the app
-- [x] Blame: a pane of file history with a Working copy row, per-hunk authors, jump to the commit, blame at or before any commit
-- [x] External editor: detected editors (VS Code, Cursor, Zed, Sublime, JetBrains, Xcode, GNOME Builder…) from the toolbar, palette and file menus
-- [x] Pull with rebase following `pull.rebase`, a merge/rebase choice per pull, and a status bar note of the last fetch
-- [x] Fork workflow: "Fast-forward current to this" in the branch menus (enabled only when the branch is strictly behind), every remote fetched on each tab switch, "Open in browser" on a remote and from the palette
-- [x] Provider avatars from the connected account when Gravatar has none; the AI provider and its last connection test in the status bar
-- [x] Upstream workflow: add a remote from the sidebar, pull requests from a fork into its upstream (GitHub, GitLab, Bitbucket Cloud), a remembered clone folder, a right-click menu in the terminal
-- [x] Windows: SSH remotes with ed25519 and ECDSA host keys (libssh2 built on OpenSSL)
-- [x] Fonts: interface, code and terminal fonts picked from what is installed, each shown in its own face, terminal size, one-click reset
-- [x] Edit a commit message in place from the inspector or the graph menu (HEAD amended message-only, older commits rewritten in memory), undoable; a pushed commit asks first because the next push must be forced
-- [x] macOS: the app bundle is signed as a whole so Desktop, Documents and Downloads permissions are remembered; GitHub account form points at fine-grained tokens too
-- [x] Performance: fast startup (splash waits for the app, not a timer; heavy views load on first use), a quiet file watcher, on-demand commit diffs, loading overlay on slow repository switches
-- [x] Inspector: an All files view of the whole tree at a commit or in the working copy with the changed files marked, a change-kind filter on a commit's files; sidebar section headers with icon tiles and count badges; Push with tags names every tag; auto fetch tries every remote and names the ones that failed
-- [x] Keyboard: → steps through the changes of an open diff; ⌘1 to ⌘9 and ⌘⇧[ / ⌘⇧] switch repository tabs; a per-repository key combination assigned from the tab or welcome menu that opens or switches to it from anywhere, listed in Settings → Shortcuts; ⌘W closes the current tab
-- [x] Repository groups: named, coloured groups on the welcome page and in the tab strip, collapsible, reorderable by drag, opened or closed as a set, with the repository menu and palette following; a list of open tabs once the strip overflows; a horizontal scrollbar for long diff lines; the PR dialog pushes an unpushed branch itself
-- [x] Diff: Ignore whitespace (`git diff -w`) in the View options menu, with staging stepping aside while it is on; force push from the Push menu asks first; Cursor CLI runs through its node entry on Windows
-- [x] Welcome: scan a folder for repositories at any depth and add them to recents in one go; same-named tabs show the parent folder that tells them apart; ⌘P switches repositories, ⌘T opens one in a new tab
-- [x] Diff: every file of a commit on one scrolling page (File / All files switch), side-by-side rows paired by similarity so an inserted line keeps its own row, minimap in step with the rows
-- [x] Remotes: Pull from / Push to any remote when a repository has several, the default following the branch upstream; a late search result never steals a clicked commit
-- [x] Groups and tabs: Fetch all and Pull all (fast-forward only) for a repository group with a live per-repository summary and cancel; tabs shrink to share a narrow window like a browser's and, on macOS, sit in the title bar next to the traffic lights; the release notes open inside the app from the status bar bell and the welcome footer
-- [x] Pull preview: after a fetch the pull is tried in memory, so the Pull button warns about conflicts (naming the files) or uncommitted edits in the way (offering to stash just them) before anything moves; follows `pull.rebase`
-- [x] Submodules follow the recorded commit after pull, checkout, merge, rebase, cherry-pick, revert, hard reset and stash pop; a drifted submodule gets an Update button on its row
-- [x] Syntax highlighting from the shebang for scripts without an extension
-- [x] Git hooks: `pre-commit` and `commit-msg` on commit and amend, `pre-push` on every push, with the hook output shown on failure and a way to go ahead without hooks
-- [x] Graph: rail-style lines, lanes that keep their spacing, chips in their lane colour, a resizable graph column that scrolls sideways, and the sidebar's branch and tag actions on the graph chips; AI writes a new message while rewording an earlier commit
-- [x] Compare any two commits from the graph with the usual file list and diff panel; copy a diff line's path and line number for your editor
-- [x] Readability: text that stays readable in all 16 themes, calmer diff colours with labelled header buttons, a search that can narrow the graph to its matches, smoother sideways graph scrolling with pinned avatars
-- [x] Git hooks after the fact: `post-checkout`, `post-merge` and `post-rewrite` wherever Git runs them (Pull all included), a failing one shown as a warning, Pull without hooks; pull with rebase across an upstream submodule update; staged discards under one index lock
+- [x] 仓库：打开、带进度的克隆、最近使用、搜索、可拖动排序的仓库标签页；右键标签页支持复制路径、关闭、关闭其他标签页与设置快捷键；扫描文件夹批量添加仓库、同名标签页补父级目录消歧，`⌘P` 切换仓库、`⌘T` 在新标签页打开。
+- [x] 提交：按文件、文件夹、代码块或单行暂存与取消暂存；提交、修订、按仓库保存草稿；多选批量操作与路径过滤；长摘要文本自动换行；没有暂存内容时拒绝提交。
+- [x] 历史：虚拟化提交图，按消息、哈希或作者查找，保留图形布局并逐个跳转；分支过滤、引用、标签、文件历史与完整提交跳转。
+- [x] 分支：创建、删除、重命名、检出、合并、变基、交互式变基、单个或批量拣选、软/混合/硬重置；显式合并保留合并提交。
+- [x] 远端：获取、拉取、推送、强制推送（带危险确认提示）、从分支提交菜单推送、标签推送与获取、后台自动获取；存在多个远端时可指定拉取或推送哪一个，默认跟随分支上游；推送被拒时附带服务端返回的原因。
+- [x] 冲突：带行号的双栏解析器、整侧或逐行采纳、可编辑结果、可拖动分隔线、键盘操作、冲突与文件导航、未保存内容保护、AI 解释。
+- [x] 工作树：状态展示、独立标签页、从分支或提交创建、安全移除与清理、标记已在其他工作树检出的分支。
+- [x] 贮藏：整棵工作树或所选文件的创建、应用、弹出、丢弃与单文件恢复；标签管理；子模块列表与更新。
+- [x] 仓库根目录的内置 PTY 终端与文件编辑器；Linux/Windows 下向 Shell 传递 Alt+Up / Alt+Down 支持交互式 Agent。
+- [x] 文件差异：内联与并排、语法与词级高亮、图片比较、查找、缩略图、改动导航、实时刷新、文件历史与键盘导航；并排视图按相似度配对行，插入行不会挤乱两侧；支持忽略空白字符（`git diff -w`）；视图选项菜单在切换选项时保持打开；通过 `→` 键循环步进改动，`N`/`P` 快速跳转前后改动并标记当前改动（标题栏显示「n / m 处改动」），`↑`/`↓` 切换文件，`←` 返回提交图；扩充 Less、SCSS、Dockerfile、Makefile、CMake、ini 家族、Astro、Svelte、Vue 与 HTML 高亮。
+- [x] 设置：16 款主题、强调色与缩放、仓库身份配置、SSH 密钥、托管账户（支持专用重新连接模式）、AI 提供方、提交风格与快捷键参考；按标题或关键词筛选设置卡片。
+- [x] 侧边栏：可折叠分区、固定标题、右键菜单、空状态、提交图选项；欢迎页键盘导航与缺失目录提示。
+- [x] AI：多种 API 提供方与本机 CLI（含 Cursor CLI），支持提交消息、差异/冲突解释、PR 描述、暂存更改/单文件/整提交审查（按严重程度分级、结论 verdict、引用行可跳转代码），按团队约定、后台执行与停止。
+- [x] 键盘优先与仓库快捷键：`⌘1` 至 `⌘9` 快速切换标签页，`⌘⇧[` / `⌘⇧]` 循环步进标签页；支持为任意仓库分配独立按键组合（Chord），随时随地一键直达该仓库；`⌘W` 关闭当前标签页。
+- [x] 仓库分组：在欢迎页和标签栏提供具名彩色分组，支持折叠、拖拽重排、整组打开或关闭，仓库菜单与命令面板同步跟进；标签栏溢出时提供全部已打开标签页列表；长差异行支持横向滚动条；PR 对话框支持直接推送未推送的分支。
+- [x] 操作撤销与重做；拖放合并或变基。
+- [x] 从本仓库 GitHub Releases 检查自动更新，并校验更新签名。
+- [x] 根据 Git 配置进行 SSH/GPG 提交签名，覆盖提交、修订与合并。
+- [x] GitHub、GitLab（含自建实例）和 Bitbucket Cloud 的拉取请求列表、检出、创建与审查人选择；未连接账户时回退至浏览器。
+- [x] 提交图完整搜索、居中高亮与匹配项计数；快捷键聚焦搜索框。
+- [x] 命令行工具 `angkorgit` / `akg`：打开当前目录、指定路径或进入克隆流程。
+- [x] 文件追溯：工作副本与历史版本、逐块作者、跳转提交、追溯到指定提交或其之前。
+- [x] 外部编辑器检测，以及工具栏、命令面板和文件菜单入口。
+- [x] 遵循 `pull.rebase` 的拉取，单次选择合并或变基，以及上次获取时间。
+- [x] Fork 协作：分支菜单快进、切换标签页时获取全部远端、在浏览器中打开远端仓库。
+- [x] 托管平台头像；状态栏展示 AI 提供方与最近连接测试结果。
+- [x] 上游协作：从侧边栏添加远端，向上游仓库创建跨 Fork PR/MR，记住默认克隆目录，终端右键复制、粘贴、全选与清空。
+- [x] Windows SSH：通过 OpenSSL 版 libssh2 支持 ed25519 与 ECDSA 主机密钥；在文件管理器中正确定位文件。
+- [x] 性能与交互：快速启动、按需加载、安静的文件监测、按需获取差异；长行截断显示但保留完整复制内容；滚动后保持文本选区；精简 Wayland 标题栏。
+- [x] 中文版项目切换：先恢复目标仓库的内存快照，再后台刷新，保留筛选、提交选择与滚动位置；加载提示限于提交表格并透明显示；旧请求不覆盖当前仓库，刷新失败保留已有数据并可重试。
+- [x] 字体：从已安装字体中选用界面、代码与终端字体，各以自身字形预览，终端字号可调，一键重置。
+- [x] 原地改提交消息：未推送提交直接改，已推送提交经二次安全确认后重写并在下次推送时要求强制推送，可撤销。
+- [x] macOS：整个应用包签名，桌面/文稿/下载授权只需允许一次；GitHub 账户表单同时给出细粒度令牌入口。
+- [x] 检查器：全部文件视图（查看某次提交或工作副本的整棵树，已更改文件可操作），按变更类型过滤提交文件；侧边栏分区标题配图标与计数徽章；推送含标签时逐个具名；自动获取遍历全部远端并具名失败项。
+- [x] 提交差异的全部文件视图：在同一滚动页面查看某次提交的全部文件差异，可切换单文件与全部文件，缩略图与实际显示行同步。
+- [x] 分组与标签栏：对仓库分组一键获取全部、拉取全部（仅限快进），带逐仓库的实时汇总与取消；标签栏像浏览器一样在窄窗口内自适应收缩，长名字截断，仅活动标签页保留关闭按钮；应用内发布说明可从状态栏铃铛与欢迎页链接打开，含未读小红点；macOS 上标签栏进入标题栏、紧挨红绿灯按钮。
+- [x] 拉取预览：获取后先在内存中尝试拉取，在任何实际变更前提示冲突（列出文件）或阻挡操作的未提交更改（可仅贮藏这些文件）；遵循 `pull.rebase` 配置。
+- [x] 子模块：拉取、检出、合并、变基、拣选、还原、硬重置与贮藏弹出后跟随记录的提交；偏离记录提交的子模块在对应条目显示“更新”按钮。
+- [x] 无扩展名脚本根据 shebang 识别语言并进行语法高亮。
+- [x] Git 钩子：提交与修订执行 `pre-commit`、`commit-msg`，推送执行 `pre-push`，遵循 `core.hooksPath`；失败时显示输出，可显式跳过钩子。
+- [x] 事后钩子：`post-checkout`、`post-merge` 与 `post-rewrite` 在 Git 会运行它们的位置执行（含全部拉取），失败以警告形式显示，支持不运行钩子的拉取；跨上游子模块更新的变基拉取；暂存丢弃在单一索引锁下完成。
+- [x] 提交图：轨道式连线、稳定的泳道间距、按泳道着色的分支与标签；提交图列宽可拖动调整并横向滚动，引用标签支持侧边栏中的分支与标签操作；修改早期提交消息时可由 AI 生成新消息。
+- [x] 提交比较：从图中选择任意两个提交，使用现有文件列表、差异面板与全部文件视图比较，支持跨分支与交换方向。
+- [x] 差异定位：右键复制差异或文件历史中的路径与行号（`path:line`），点击代码处时可包含列号（`path:line:column`），便于外部编辑器定位。
+- [x] 阅读体验：16 款主题提高次要文字的可读性，差异背景更柔和、词级高亮保留；差异标题栏空间充足时显示操作文字，优先保留完整文件名；搜索可仅显示匹配提交，并兼容作者与分支筛选；提交图横向滚动更流畅，超出可视区域的头像与合并标记固定在列边缘。
+- [x] 稳定性：修复继续变基时遗漏提交，以及 OpenAI 推理模型参数不兼容的问题；深浅主题切换同步更新颜色，拥挤标签栏的父目录提示保留可读截断。
 
-## Next
+## 下一步
 
-- [ ] Worktrees: start an installed AI CLI inside a worktree from its row, a per-repo post-create setup command, merged badge with one-step cleanup
+- [ ] 工作树：从工作树条目启动本机 AI CLI、按仓库配置创建后命令、已合并标记与一键清理。
 
-## Later — Connected (architecture in place, see Architecture.md)
+## 后续：平台互联
 
-- [ ] Azure DevOps and Bitbucket Server adapters (GitHub, GitLab and Bitbucket Cloud are in)
-- [ ] Read-only pull request detail view (commits, CI status, review state)
-- [ ] Issue viewer
+- [ ] Azure DevOps 与 Bitbucket Server 适配器。
+- [ ] 只读拉取请求详情，包含提交、CI 与审查状态。
+- [ ] Issue 查看器。
 
-## Later — Power
+## 后续：进阶功能
 
-- [ ] Plugin host (palette commands, sidebar sections, inspector tabs)
-- [ ] Multi-repo workspaces
-- [ ] Performance: commit-graph file support for instant cold opens
+- [ ] 插件宿主：命令面板命令、侧边栏分区与检查器标签页。
+- [ ] 多仓库工作区。
+- [ ] 提交图文件支持与更快的冷启动。
 
-Non-goals: enterprise admin tooling, built-in CI dashboards, in-app code review (commenting, approving and merging live on the forge's web UI, one click away), anything else that duplicates a forge's web UI without daily value.
+不计划实现企业级管理工具、内置 CI 仪表盘或应用内完整代码评审。评论、批准与合并继续交给托管平台网页，通过应用中的入口访问。

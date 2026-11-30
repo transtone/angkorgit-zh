@@ -33,6 +33,29 @@ describe('parseAiReport', () => {
     expect(parseAiReport('**Verdict**\nNeeds a closer look at the retry loop').verdict?.tone).toBe('attention');
   });
 
+  it('reads the Chinese review shape', () => {
+    const report = parseAiReport(`**概述**
+加了一个守卫。
+
+**发现**
+- 缺陷 — \`if (x = 1)\` 是赋值，应改 \`===\`。
+- 风险：\`retry()\` 没有上限。
+- 细节 \`foo\` 可改 \`bar\`。
+- 没有严重度的一条。
+
+**结论**
+需要修改`);
+    expect(report.sections.map((s) => s.label)).toEqual(['概述', '发现', '结论']);
+    expect(report.sections[1].blocks.map((b) => (b.kind === 'bullet' ? b.severity : null))).toEqual([
+      'bug',
+      'risk',
+      'nit',
+      null,
+    ]);
+    expect(report.sections[1].blocks[1]).toMatchObject({ text: '`retry()` 没有上限。' });
+    expect(report.verdict).toEqual({ text: '需要修改', tone: 'danger' });
+  });
+
   it('treats free text without labels as unstructured', () => {
     const report = parseAiReport('- one\n- two\nplain');
     expect(report.structured).toBe(false);

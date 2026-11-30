@@ -26,12 +26,12 @@ export function DiffLayoutToggle() {
   const diffLayout = useUi((s) => s.diffLayout);
   const setDiffLayout = useUi((s) => s.setDiffLayout);
   return (
-    <div className="flex shrink-0 items-center rounded-md bg-surface-raised/60 p-0.5" role="group" aria-label="Diff layout">
-      <Hint label="One file at a time">
+    <div className="flex shrink-0 items-center rounded-md bg-surface-raised/60 p-0.5" role="group" aria-label="diff 布局">
+      <Hint label="每次显示一个文件">
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Show one file"
+          aria-label="显示单文件"
           aria-pressed={diffLayout === 'file'}
           className={cn('h-6 w-7', diffLayout === 'file' && 'bg-background text-foreground shadow-soft')}
           onClick={() => setDiffLayout('file')}
@@ -39,11 +39,11 @@ export function DiffLayoutToggle() {
           <FileText className="size-3.5" />
         </Button>
       </Hint>
-      <Hint label="Every changed file on one page">
+      <Hint label="所有改动文件在同一页">
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Show all files"
+          aria-label="显示全部文件"
           aria-pressed={diffLayout === 'all'}
           className={cn('h-6 w-7', diffLayout === 'all' && 'bg-background text-foreground shadow-soft')}
           onClick={() => setDiffLayout('all')}
@@ -76,43 +76,43 @@ export function DiffViewControls({
   const setWrapLines = useUi((s) => s.setWrapLines);
   return (
     <>
-      <Hint label="Inline diff">
+      <Hint label="内联 diff">
         <Button
           variant="ghost"
           size={labelled ? 'sm' : 'icon-sm'}
-          aria-label="Inline diff"
+          aria-label="内联 diff"
           className={cn(labelled && 'gap-1.5', diffView === 'inline' && 'bg-surface-raised text-foreground')}
           onClick={() => setDiffView('inline')}
         >
           <Rows3 className="size-3.5" />
-          {labelled && 'Inline'}
+          {labelled && '内联'}
         </Button>
       </Hint>
-      <Hint label="Side-by-side diff">
+      <Hint label="并排 diff">
         <Button
           variant="ghost"
           size={labelled ? 'sm' : 'icon-sm'}
-          aria-label="Side-by-side diff"
+          aria-label="并排 diff"
           className={cn(labelled && 'gap-1.5', diffView === 'split' && 'bg-surface-raised text-foreground')}
           onClick={() => setDiffView('split')}
         >
           <Columns2 className="size-3.5" />
-          {labelled && 'Split'}
+          {labelled && '并排'}
         </Button>
       </Hint>
       <DropdownMenu>
         <Hint
           label={
             ignoreWhitespace
-              ? 'View options. Whitespace is ignored, so hunk and line staging are off: these hunks are not the patch git would apply.'
-              : 'View options'
+              ? '视图选项。已忽略空白字符，代码块与单行暂存已停用：当前显示的块不是 Git 会实际应用的补丁。'
+              : '视图选项'
           }
         >
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="View options"
+              aria-label="视图选项"
               className={cn((wordDiff || wrapLines || fullFileDiff || ignoreWhitespace) && 'text-primary')}
             >
               <SlidersHorizontal className="size-3.5" />
@@ -120,14 +120,14 @@ export function DiffViewControls({
           </DropdownMenuTrigger>
         </Hint>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuLabel>View options</DropdownMenuLabel>
+          <DropdownMenuLabel>视图选项</DropdownMenuLabel>
           <DropdownMenuCheckboxItem
             icon={<WholeWord />}
             checked={wordDiff}
             onSelect={keepOpen}
             onCheckedChange={(v) => setWordDiff(v === true)}
           >
-            Word diff
+            词级 diff
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             icon={<Space />}
@@ -135,7 +135,7 @@ export function DiffViewControls({
             onSelect={keepOpen}
             onCheckedChange={(v) => setIgnoreWhitespace(v === true)}
           >
-            Ignore whitespace
+            忽略空白字符
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             icon={<WrapText />}
@@ -144,7 +144,7 @@ export function DiffViewControls({
             onSelect={keepOpen}
             onCheckedChange={(v) => setWrapLines(v === true)}
           >
-            Wrap long lines
+            自动换行
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             icon={<FileText />}
@@ -152,7 +152,7 @@ export function DiffViewControls({
             onSelect={keepOpen}
             onCheckedChange={(v) => setFullFileDiff(v === true)}
           >
-            Show whole file
+            显示整个文件
           </DropdownMenuCheckboxItem>
           {notes}
         </DropdownMenuContent>

@@ -89,9 +89,9 @@ function RepoSwitcher() {
     try {
       await applyProfileToRepo(repo.path, profile);
       setActiveEmail(profile.email);
-      toast.success(`${repo.name} now uses the "${profile.label}" profile`);
+      toast.success(`仓库 ${repo.name} 现在使用配置“${profile.label}”`);
     } catch (error) {
-      toast.error(`Could not switch profile: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`无法切换配置：${(error as { message?: string }).message ?? error}`);
     }
   };
 
@@ -105,9 +105,9 @@ function RepoSwitcher() {
     if (path === repo.path) return;
     try {
       await open(path);
-      toast.success(`Switched to ${path.split('/').pop()}`);
+      toast.success(`已切换到 ${path.split('/').pop()}`);
     } catch (error) {
-      toast.error(`Could not open repository: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`无法打开仓库：${(error as { message?: string }).message ?? error}`);
     }
   };
 
@@ -141,7 +141,7 @@ function RepoSwitcher() {
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
           )}
           disabled={!!busy}
-          aria-label="Switch repository"
+          aria-label="切换仓库"
         >
           <Logo size={22} className="text-foreground" />
           <span className="leading-tight">
@@ -150,8 +150,8 @@ function RepoSwitcher() {
               <ChevronDown className="size-3 text-faint" />
             </span>
             <span className="block font-mono text-[10px] text-faint">
-              {repo.isDetached ? 'detached HEAD' : repo.headBranch ?? 'no branch'}
-              {repo.isWorktree ? ' · worktree' : ''}
+              {repo.isDetached ? '游离的 HEAD' : repo.headBranch ?? '无分支'}
+              {repo.isWorktree ? ' · 工作树' : ''}
               {assignedProfile ? ` · ${assignedProfile.label}` : ''}
             </span>
           </span>
@@ -161,7 +161,7 @@ function RepoSwitcher() {
         align="start"
         className="flex max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] min-w-72 flex-col"
       >
-        {groups.length === 0 && <DropdownMenuLabel>Repositories</DropdownMenuLabel>}
+        {groups.length === 0 && <DropdownMenuLabel>仓库列表</DropdownMenuLabel>}
         <div className="min-h-0 flex-1 overflow-y-auto">
           {groups.length === 0
             ? recents.map(renderRecent)
@@ -178,8 +178,8 @@ function RepoSwitcher() {
                     </div>
                   )),
                 grouped.ungrouped.length > 0 && (
-                  <div key="ungrouped" data-switcher-group="Other">
-                    <DropdownMenuLabel>Other</DropdownMenuLabel>
+                  <div key="ungrouped" data-switcher-group="其他">
+                    <DropdownMenuLabel>其他</DropdownMenuLabel>
                     {grouped.ungrouped.map(renderRecent)}
                   </div>
                 ),
@@ -189,22 +189,22 @@ function RepoSwitcher() {
         <DropdownMenuItem
           onClick={() =>
             void (async () => {
-              const dir = await pickDirectory('Open a Git repository');
+              const dir = await pickDirectory('打开 Git 仓库');
               if (dir) await switchTo(dir);
             })()
           }
         >
-          <FolderOpen /> Open repository…
+          <FolderOpen /> 打开仓库…
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => openDialog('clone')}>
-          <GitBranchPlus /> Clone repository…
+          <GitBranchPlus /> 克隆仓库…
         </DropdownMenuItem>
         {profiles.length > 0 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
-                <UserRound /> Profile
+                <UserRound /> 身份配置
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
                 {profiles.map((profile) => {
@@ -231,11 +231,11 @@ function RepoSwitcher() {
 const PULL_HOOKS = ['post-merge', 'post-rewrite', 'post-checkout'];
 
 const STATE_LABELS: Record<string, string> = {
-  rebase: 'Rebase in progress',
-  merge: 'Merge in progress',
-  cherrypick: 'Cherry-pick in progress',
-  revert: 'Revert in progress',
-  bisect: 'Bisect in progress',
+  rebase: '变基进行中',
+  merge: '合并进行中',
+  cherrypick: '摘取进行中',
+  revert: '还原进行中',
+  bisect: '二分查找进行中',
 };
 
 function StateActions({ onRefresh }: { onRefresh: () => Promise<void> }) {
@@ -250,9 +250,9 @@ function StateActions({ onRefresh }: { onRefresh: () => Promise<void> }) {
     void (async () => {
       try {
         const outcome = await ipc.rebaseContinue(path);
-        toastOutcome(outcome, 'Rebase continued');
+        toastOutcome(outcome, '变基已继续');
       } catch (error) {
-        toastActionError('Continue failed', error);
+        toastActionError('继续失败', error);
       }
       finish();
     })();
@@ -260,18 +260,18 @@ function StateActions({ onRefresh }: { onRefresh: () => Promise<void> }) {
   const abortRebase = () =>
     void (async () => {
       const ok = await confirmDialog({
-        title: 'Abort rebase?',
+        title: '中止变基？',
         description:
-          'This rewinds the branch to where it was before the rebase started. Commits made during the rebase are discarded.',
-        confirmLabel: 'Abort rebase',
+          '这会回退分支到变基开始之前的状态，变基期间产生的提交将被丢弃。',
+        confirmLabel: '中止变基',
         destructive: true,
       });
       if (!ok) return;
       try {
         await ipc.rebaseAbort(path);
-        toast.success('Rebase aborted');
+        toast.success('变基已中止');
       } catch (error) {
-        toast.error(`Abort failed: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`中止失败：${(error as { message?: string }).message ?? error}`);
       }
       finish();
     })();
@@ -281,17 +281,17 @@ function StateActions({ onRefresh }: { onRefresh: () => Promise<void> }) {
   const clearState = () =>
     void (async () => {
       const ok = await confirmDialog({
-        title: `Clear ${state} state?`,
+        title: `清除 ${state} 状态？`,
         description:
-          `Git still marks this repository as mid-${state}. Clearing removes that marker and keeps every file and commit exactly as it is now. Use this when the ${state} is already finished.`,
-        confirmLabel: 'Clear state',
+          `Git 仍会将此仓库标记为进行中的 ${state}。清除将移除该标记，并保持所有文件和提交原样不变。当 ${state} 已经完成时使用。`,
+        confirmLabel: '清除状态',
       });
       if (!ok) return;
       try {
         await ipc.stateCleanup(path);
-        toast.success('State cleared');
+        toast.success('已清除状态');
       } catch (error) {
-        toast.error(`Clear failed: ${(error as { message?: string }).message ?? error}`);
+        toast.error(`清除失败：${(error as { message?: string }).message ?? error}`);
       }
       finish();
     })();
@@ -307,7 +307,7 @@ function StateActions({ onRefresh }: { onRefresh: () => Promise<void> }) {
               'font-mono text-[11px] text-danger hover:bg-danger/20',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/60',
             )}
-            aria-label={`${state} in progress — actions`}
+            aria-label={`${state} 进行中——操作`}
           >
             {state}
             <ChevronDown className="size-3" />
@@ -319,21 +319,21 @@ function StateActions({ onRefresh }: { onRefresh: () => Promise<void> }) {
         {state === 'rebase' && (
           <>
             <DropdownMenuItem onClick={continueRebase}>
-              <Redo2 /> Continue rebase
+              <Redo2 /> 继续变基
             </DropdownMenuItem>
             <DropdownMenuItem destructive onClick={abortRebase}>
-              <Undo2 /> Abort rebase
+              <Undo2 /> 中止变基
             </DropdownMenuItem>
           </>
         )}
         {state === 'merge' && (
           <DropdownMenuItem destructive onClick={abortMerge}>
-            <Undo2 /> Abort merge
+            <Undo2 /> 中止合并
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={clearState}>
-          <Check /> Clear state, keep everything as is
+          <Check /> 清除状态，保持一切原样
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -362,18 +362,18 @@ function UndoRedoButtons({ onRefresh }: { onRefresh: () => Promise<void> }) {
         label={
           nextUndo ? (
             <span className="flex items-center gap-1">
-              Undo: {nextUndo.label} <Kbd>{modKey()}</Kbd>
+              撤销：{nextUndo.label} <Kbd>{modKey()}</Kbd>
               <Kbd>Z</Kbd>
             </span>
           ) : (
-            'Nothing to undo'
+            '无可撤销'
           )
         }
       >
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Undo"
+          aria-label="撤销"
           disabled={!nextUndo}
           onClick={() => run('undo')}
         >
@@ -384,19 +384,19 @@ function UndoRedoButtons({ onRefresh }: { onRefresh: () => Promise<void> }) {
         label={
           nextRedo ? (
             <span className="flex items-center gap-1">
-              Redo: {nextRedo.label} <Kbd>{modKey()}</Kbd>
+              重做：{nextRedo.label} <Kbd>{modKey()}</Kbd>
               <Kbd>⇧</Kbd>
               <Kbd>Z</Kbd>
             </span>
           ) : (
-            'Nothing to redo'
+            '无可重做'
           )
         }
       >
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Redo"
+          aria-label="重做"
           disabled={!nextRedo}
           onClick={() => run('redo')}
         >
@@ -418,12 +418,12 @@ interface PushRequest {
 }
 
 function rebaseBlocker(request: PushRequest, repoPath: string, headBranch: string | null): string | null {
-  const branch = request.branch ?? 'the pushed branch';
+  const branch = request.branch ?? '待推送的分支';
   if (request.repoPath !== repoPath) {
-    return `Switch to ${basename(request.repoPath)} and check out ${branch} first: a pull rebases the checked-out branch.`;
+    return `请先切换到 ${basename(request.repoPath)} 并检出 ${branch}：拉取操作会对当前检出的分支执行变基。`;
   }
   if (!request.branch || headBranch !== request.branch) {
-    return `Check out ${branch} first: a pull rebases the checked-out branch.`;
+    return `请先检出 ${branch}：拉取操作会对当前检出的分支执行变基。`;
   }
   return null;
 }
@@ -474,13 +474,14 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
     setBusy(label);
     try {
       const outcome = await op();
-      if (label.startsWith('Pull') && useRepo.getState().repo?.path === repo.path) useRepo.getState().markFetched();
+      if ((label.startsWith('拉取') || label.startsWith('从')) && useRepo.getState().repo?.path === repo.path) useRepo.getState().markFetched();
       if (outcome && 'message' in outcome) {
-        toastOutcome(outcome, `${label} complete`);
+        toastOutcome(outcome, `${label} 完成`);
       } else {
-        toast.success(`${label} complete`);
+        toast.success(`${label} 完成`);
       }
       await onRefresh();
+      if (label.includes('推送') && useRepo.getState().repo?.path === repo.path) void useRepo.getState().checkStaleRemoteRefs();
     } catch (error) {
       if (retryWithoutHooks && isHookFailure(error)) {
         reportHookFailure({ repoPath: repo.path, operation: 'push', error, retry: retryWithoutHooks });
@@ -490,9 +491,9 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
         onNonFastForward();
         return;
       }
-      toastActionError(`${label} failed`, error, (text) => {
+      toastActionError(`${label} 失败`, error, (text) => {
         const [headline, ...rest] = text.split('\n');
-        toast.error(`${label} failed: ${headline}`, {
+        toast.error(`${label} 失败：${headline}`, {
           description: rest.length > 0 ? <span className="whitespace-pre-line font-mono text-[11px]">{rest.join('\n')}</span> : undefined,
           duration: rest.length > 0 ? 12_000 : undefined,
         });
@@ -534,27 +535,27 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
       void import('@/features/forge/store').then(({ useForge }) => useForge.getState().load(true));
     })();
   const confirmForcePush = async () => {
-    const branch = repo.headBranch ?? 'the current branch';
+    const branch = repo.headBranch ?? '当前分支';
     const ok = await confirmDialog({
-      title: 'Force push?',
-      description: `${remote}/${branch} will be replaced with your local ${branch}. Commits that exist only on the remote are lost, and anyone who pulled the branch will need to reset to it.`,
-      confirmLabel: 'Force push',
+      title: '强制推送？',
+      description: `${remote}/${branch} 将被本地的 ${branch}覆盖。仅存在于远端的提交将会丢失，任何已拉取该分支的人都需要重置到新历史。`,
+      confirmLabel: '强制推送',
       destructive: true,
     });
-    if (ok) runPush('Push (force)', pushRequest({ force: true }));
+    if (ok) runPush('推送（强制）', pushRequest({ force: true }));
   };
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border-subtle bg-surface px-2">
-      <Hint label="Back to repositories">
-        <Button variant="ghost" size="icon" aria-label="Home" onClick={() => navigate('/welcome')}>
+      <Hint label="返回仓库列表">
+        <Button variant="ghost" size="icon" aria-label="首页" onClick={() => navigate('/welcome')}>
           <Home />
         </Button>
       </Hint>
       <Hint
         label={
           <span className="flex items-center gap-1">
-            {sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} <Kbd>{modKey()}</Kbd>
+            {sidebarOpen ? '隐藏侧边栏' : '显示侧边栏'} <Kbd>{modKey()}</Kbd>
             <Kbd>B</Kbd>
           </span>
         }
@@ -562,7 +563,7 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+          aria-label={sidebarOpen ? '隐藏侧边栏' : '显示侧边栏'}
           className={!sidebarOpen ? 'text-primary' : undefined}
           onClick={toggleSidebar}
         >
@@ -585,12 +586,12 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
           const current = useRepo.getState().repo;
           if (!rejected || !current || rebaseBlocker(rejected, current.path, current.headBranch) !== null) return;
           setPushRejected(null);
-          void run('Pull (rebase)', () => ipc.pull(rejected.repoPath, rejected.remote, 'rebase'));
+          void run('拉取（变基）', () => ipc.pull(rejected.repoPath, rejected.remote, 'rebase'));
         }}
         onForcePush={() => {
           const rejected = pushRejected;
           setPushRejected(null);
-          if (rejected) runPush('Push (force)', { ...rejected, force: true });
+          if (rejected) runPush('推送（强制）', { ...rejected, force: true });
         }}
       />
 
@@ -601,7 +602,7 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
         onPull={() => {
           const noVerify = pullCheck?.noVerify ?? false;
           setPullCheck(null);
-          void run(noVerify ? 'Pull without hooks' : 'Pull', () => ipc.pull(repo.path, remote, undefined, noVerify));
+          void run(noVerify ? '无钩子拉取' : '拉取', () => ipc.pull(repo.path, remote, undefined, noVerify));
         }}
         onStash={(paths) => {
           setPullCheck(null);
@@ -611,14 +612,14 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
 
       <Separator orientation="vertical" className="mx-2 h-6" />
 
-      <Hint label={remotes.length === 0 ? 'No remotes configured' : remotes.length > 1 ? `Fetch all remotes (${remotes.map((r) => r.name).join(', ')})` : `Fetch ${remote}`}>
+      <Hint label={remotes.length === 0 ? '未配置远端' : remotes.length > 1 ? `获取全部远端（${remotes.map((r) => r.name).join('、')}）` : `获取 ${remote}`}>
         <span className="inline-flex">
           <Button
             variant="ghost"
             size="sm"
             disabled={!!busy || remotes.length === 0}
             onClick={() =>
-              void run('Fetch', async () => {
+              void run('获取', async () => {
                 const result = await fetchRemotes(remotes.map((r) => r.name), (name) => ipc.fetch(repo.path, name, true, true));
                 const message = fetchResultMessage(result);
                 if (useRepo.getState().repo?.path === repo.path) {
@@ -629,8 +630,8 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
               })
             }
           >
-            <RefreshCw className={busy === 'Fetch' ? 'animate-spin' : ''} />
-            Fetch
+            <RefreshCw className={busy === '获取' ? 'animate-spin' : ''} />
+            获取
           </Button>
         </span>
       </Hint>
@@ -639,7 +640,7 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
           className="max-w-[28rem]"
           label={
             <span className="flex flex-col gap-0.5">
-              <span>{`Pull from ${remote}${status?.behind ? ` (${status.behind} behind)` : ''} · merge or rebase per pull.rebase`}</span>
+              <span>{`从 ${remote} 拉取${status?.behind ? `（落后 ${status.behind} 个提交）` : ''} · 按 pull.rebase 配置合并或变基`}</span>
               {pullWarningLine && <span className="text-danger">{pullWarningLine}</span>}
             </span>
           }
@@ -649,31 +650,31 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
             size="sm"
             className="rounded-r-none"
             disabled={!!busy}
-            onClick={() => (pullWarning ? setPullCheck({ noVerify: false }) : void run('Pull', () => ipc.pull(repo.path, remote)))}
+            onClick={() => (pullWarning ? setPullCheck({ noVerify: false }) : void run('拉取', () => ipc.pull(repo.path, remote)))}
           >
             <ArrowDownToLine />
-            Pull
+            拉取
             {status && status.behind > 0 && <Badge tone="info">{capCount(status.behind)}</Badge>}
             {pullWarning && (
               <>
                 <AlertTriangle className="text-danger" data-pull-warning={pullWarning} aria-hidden />
-                <span className="sr-only">{pullWarning === 'local' ? ', your edits are in the way' : ', will conflict'}</span>
+                <span className="sr-only">{pullWarning === 'local' ? '，本地更改会阻碍拉取' : '，将发生冲突'}</span>
               </>
             )}
           </Button>
         </Hint>
         <DropdownMenu onOpenChange={(open) => open && repoHooks.refresh()}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="rounded-l-none" aria-label="Pull options" disabled={!!busy}>
+            <Button variant="ghost" size="icon-sm" className="rounded-l-none" aria-label="拉取选项" disabled={!!busy}>
               <ChevronDown className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => void run('Pull (merge)', () => ipc.pull(repo.path, remote, 'merge'))}>
-              Pull with merge
+            <DropdownMenuItem onClick={() => void run('拉取（合并）', () => ipc.pull(repo.path, remote, 'merge'))}>
+              拉取（合并）
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void run('Pull (rebase)', () => ipc.pull(repo.path, remote, 'rebase'))}>
-              Pull with rebase
+            <DropdownMenuItem onClick={() => void run('拉取（变基）', () => ipc.pull(repo.path, remote, 'rebase'))}>
+              拉取（变基）
             </DropdownMenuItem>
             {(repoHooks.inWorktree || repoHooks.found.some((name) => PULL_HOOKS.includes(name))) && (
               <DropdownMenuItem
@@ -689,12 +690,12 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
             {remotes.length > 1 && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Pull from</DropdownMenuLabel>
+                <DropdownMenuLabel>从以下远端拉取</DropdownMenuLabel>
                 {remotes.map((r) => (
                   <DropdownMenuCheckboxItem
                     key={r.name}
                     checked={r.name === remote}
-                    onSelect={() => void run(`Pull from ${r.name}`, () => ipc.pull(repo.path, r.name))}
+                    onSelect={() => void run(`从 ${r.name} 拉取`, () => ipc.pull(repo.path, r.name))}
                   >
                     <span className="truncate">{r.name}</span>
                   </DropdownMenuCheckboxItem>
@@ -705,50 +706,50 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
         </DropdownMenu>
       </div>
       <div className="flex items-center">
-        <Hint label={`Push to ${remote}${status?.ahead ? ` (${status.ahead} ahead)` : ''}`}>
+        <Hint label={`推送到 ${remote}${status?.ahead ? `（领先 ${status.ahead} 个提交）` : ''}`}>
           <Button
             variant="ghost"
             size="sm"
             className="rounded-r-none"
             disabled={!!busy}
-            onClick={() => runPush('Push', pushRequest())}
+            onClick={() => runPush('推送', pushRequest())}
           >
             <ArrowUpFromLine />
-            Push
+            推送
             {status && status.ahead > 0 && <Badge tone="primary">{capCount(status.ahead)}</Badge>}
           </Button>
         </Hint>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="rounded-l-none" aria-label="Push options" disabled={!!busy}>
+            <Button variant="ghost" size="icon-sm" className="rounded-l-none" aria-label="推送选项" disabled={!!busy}>
               <ChevronDown className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem onClick={() => void confirmForcePush()} destructive>
-              Force push
+              强制推送
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => runPush('Push with tags', pushRequest({ withTags: true }))}>
-              Push with tags
+            <DropdownMenuItem onClick={() => runPush('推送（含标签）', pushRequest({ withTags: true }))}>
+              推送（含标签）
             </DropdownMenuItem>
             {repoHooks.found.includes('pre-push') && (
               <DropdownMenuItem
-                onClick={() => runPush('Push without hooks', pushRequest({ noVerify: true }))}
+                onClick={() => runPush('跳过钩子推送', pushRequest({ noVerify: true }))}
               >
-                Push without hooks
+                跳过钩子推送
               </DropdownMenuItem>
             )}
             {remotes.length > 1 && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Push to</DropdownMenuLabel>
+                <DropdownMenuLabel>推送到以下远端</DropdownMenuLabel>
                 {remotes.map((r) => (
                   <DropdownMenuCheckboxItem
                     key={r.name}
                     checked={r.name === remote}
                     onSelect={() =>
                       runPush(
-                        `Push to ${r.name}`,
+                        `推送到 ${r.name}`,
                         pushRequest({ remote: r.name, setUpstream: pushSetsUpstream(headUpstream, r.name) }),
                       )
                     }
@@ -759,8 +760,8 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
               </>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => void run('Fetch tags', () => ipc.fetch(repo.path, remote, true, false))}>
-              Fetch tags
+            <DropdownMenuItem onClick={() => void run('拉取标签', () => ipc.fetch(repo.path, remote, true, false))}>
+              拉取标签
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -768,28 +769,28 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
 
       <Separator orientation="vertical" className="mx-2 h-6" />
 
-      <Hint label="Create branch">
-        <Button variant="ghost" size="icon" aria-label="Create branch" onClick={() => openDialog('createBranch')}>
+      <Hint label="新建分支">
+        <Button variant="ghost" size="icon" aria-label="新建分支" onClick={() => openDialog('createBranch')}>
           <GitBranchPlus />
         </Button>
       </Hint>
-      <Hint label="Create tag">
-        <Button variant="ghost" size="icon" aria-label="Create tag" onClick={() => openDialog('createTag')}>
+      <Hint label="新建标签">
+        <Button variant="ghost" size="icon" aria-label="新建标签" onClick={() => openDialog('createTag')}>
           <Tag />
         </Button>
       </Hint>
-      <Hint label="Stash changes">
-        <Button variant="ghost" size="icon" aria-label="Stash changes" onClick={() => openDialog('createStash')}>
+      <Hint label="暂存更改">
+        <Button variant="ghost" size="icon" aria-label="暂存更改" onClick={() => openDialog('createStash')}>
           <Archive />
         </Button>
       </Hint>
-      <Hint label={latestStash ? `Pop latest stash: ${latestStash.message}` : 'Pop latest stash (nothing stashed)'}>
+      <Hint label={latestStash ? `弹出最新暂存：${latestStash.message}` : '弹出最新暂存（当前没有暂存）'}>
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Pop latest stash"
+          aria-label="弹出最新暂存"
           disabled={!latestStash || !!busy}
-          onClick={() => void run('Pop stash', () => ipc.stashPop(repo.path, 0))}
+          onClick={() => void run('弹出暂存', () => ipc.stashPop(repo.path, 0))}
         >
           <ArchiveRestore />
         </Button>
@@ -798,12 +799,12 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
       <Separator orientation="vertical" className="mx-2 h-6" />
 
       <div className="flex items-center">
-        <Hint label={editor ? `Open in ${editor.label}` : 'Open in editor (none detected, see Settings → Git)'}>
+        <Hint label={editor ? `在 ${editor.label} 中打开` : '在编辑器中打开（未检测到，见 设置 → Git）'}>
           <Button
             variant="ghost"
             size="icon"
             className="rounded-r-none"
-            aria-label={editor ? `Open in ${editor.label}` : 'Open in editor'}
+            aria-label={editor ? `在 ${editor.label} 中打开` : '在编辑器中打开'}
             disabled={!editor}
             onClick={() => editor && void openInEditor(editor.id, repo.path)}
           >
@@ -816,7 +817,7 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
               variant="ghost"
               size="icon-sm"
               className="rounded-l-none"
-              aria-label="Editor options"
+              aria-label="编辑器选项"
               disabled={editors.length === 0}
             >
               <ChevronDown className="size-3.5" />
@@ -825,7 +826,7 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
           <DropdownMenuContent align="start">
             {editors.map((candidate) => (
               <DropdownMenuItem key={candidate.id} onClick={() => void openInEditor(candidate.id, repo.path)}>
-                {candidate.id === editor?.id ? <Check /> : <Code />} Open in {candidate.label}
+                {candidate.id === editor?.id ? <Check /> : <Code />} 在 {candidate.label} 中打开
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -841,32 +842,32 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
         <Hint
           label={
             <span className="flex items-center gap-1">
-              Command palette <Kbd>{modKey()}</Kbd>
+              命令面板 <Kbd>{modKey()}</Kbd>
               <Kbd>K</Kbd>
             </span>
           }
         >
-          <Button variant="ghost" size="icon" aria-label="Command palette" onClick={() => setPaletteOpen(true)}>
+          <Button variant="ghost" size="icon" aria-label="命令面板" onClick={() => setPaletteOpen(true)}>
             <Command />
           </Button>
         </Hint>
         <Hint
           label={
             <span className="flex items-center gap-1">
-              Terminal <Kbd>{modKey()}</Kbd>
+              终端 <Kbd>{modKey()}</Kbd>
               <Kbd>`</Kbd>
             </span>
           }
         >
-          <Button variant="ghost" size="icon" aria-label="Toggle terminal" onClick={toggleTerminal}>
+          <Button variant="ghost" size="icon" aria-label="切换终端" onClick={toggleTerminal}>
             <SquareTerminal />
           </Button>
         </Hint>
-        <Hint label="Refresh">
+        <Hint label="刷新">
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Refresh"
+            aria-label="刷新"
             onClick={() => {
               setSpinning(true);
               void onRefresh().finally(() => setSpinning(false));
@@ -875,8 +876,8 @@ export function Toolbar({ onRefresh }: { onRefresh: () => Promise<void> }) {
             <RefreshCw className={spinning ? 'animate-spin' : ''} />
           </Button>
         </Hint>
-        <Hint label="Settings">
-          <Button variant="ghost" size="icon" aria-label="Settings" onClick={() => openDialog('settings')}>
+        <Hint label="设置">
+          <Button variant="ghost" size="icon" aria-label="设置" onClick={() => openDialog('settings')}>
             <Settings />
           </Button>
         </Hint>

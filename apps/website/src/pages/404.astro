@@ -6,28 +6,28 @@ import Logo from '../components/Logo.astro';
 import { SITE } from '../lib/site';
 ---
 
-<Base title="Page not found — AngKorGit">
+<Base title="页面未找到 —— AngKorGit">
   <Header />
   <main id="main" class="section-pad">
     <div class="container-site flex flex-col items-center py-20 text-center">
       <Logo size={56} class="text-foreground" />
       <p class="mt-6 font-mono text-sm text-primary">404</p>
-      <h1 class="mt-2 text-3xl font-semibold tracking-tightest lg:text-4xl">This commit doesn't exist</h1>
+      <h1 class="mt-2 text-3xl font-semibold tracking-tightest lg:text-4xl">此提交不存在</h1>
       <p class="mt-4 max-w-md text-muted">
-        The page you're looking for was never added to history. Let's get you back to a clean tree.
+        你正在找的页面从未被加入历史。让我们带你回到一棵干净的工作树。
       </p>
       <div class="mt-8 flex flex-col items-center gap-3 sm:flex-row">
         <a
           href="/"
           class="inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
         >
-          Back to home
+          返回首页
         </a>
         <a
           href={SITE.repo}
           class="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-6 py-3 text-sm font-medium transition-colors hover:bg-surface-raised"
         >
-          Back to the repository
+          返回仓库
         </a>
       </div>
     </div>

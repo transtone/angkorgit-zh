@@ -15,9 +15,9 @@ export interface HookFailureReport {
 const useHookFailures = create<{ pending: Record<string, HookFailureReport> }>(() => ({ pending: {} }));
 
 const ELSEWHERE: Record<HookOperation, (repo: string) => string> = {
-  commit: (repo) => `Nothing was committed in ${repo}. The hook output is waiting there.`,
-  amend: (repo) => `The last commit in ${repo} was not changed. The hook output is waiting there.`,
-  push: (repo) => `Nothing was pushed from ${repo}. The hook output is waiting there.`,
+  commit: (repo) => `${repo} 中未创建任何提交。返回该仓库可查看钩子输出。`,
+  amend: (repo) => `${repo} 中的上一次提交未被修改。返回该仓库可查看钩子输出。`,
+  push: (repo) => `${repo} 中未推送任何内容。返回该仓库可查看钩子输出。`,
 };
 
 export function isHookFailure(error: unknown): error is IpcError {
@@ -27,7 +27,7 @@ export function isHookFailure(error: unknown): error is IpcError {
 export function reportHookFailure(report: HookFailureReport): void {
   useHookFailures.setState((s) => ({ pending: { ...s.pending, [report.repoPath]: report } }));
   if (useRepo.getState().repo?.path !== report.repoPath) {
-    toast.error(report.error.message || 'A hook stopped the operation.', {
+    toast.error(report.error.message || '钩子阻止了此操作。', {
       description: ELSEWHERE[report.operation](basename(report.repoPath)),
     });
   }

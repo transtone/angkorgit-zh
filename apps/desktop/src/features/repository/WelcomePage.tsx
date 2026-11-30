@@ -152,7 +152,7 @@ export function WelcomePage() {
       await requestGroupCancellation(run);
     } catch (error) {
       setGroupProgress((current) => current?.runId === run.id ? { ...current, cancelling: false } : current);
-      toast.error(`Could not cancel group: ${(error as { message?: string })?.message ?? error}`);
+      toast.error(`无法取消分组：${(error as { message?: string })?.message ?? error}`);
     }
   }
 
@@ -161,7 +161,7 @@ export function WelcomePage() {
     const id = crypto.randomUUID();
     const run: ActiveGroupRun = { id, controller: new AbortController(), cancellation: null, ready: ipc.groupStart(id, skipHooks), completed: new Map() };
     groupRun.current = run;
-    useRepo.getState().setBusy(pull ? 'Pulling group…' : 'Fetching group…');
+    useRepo.getState().setBusy(pull ? '正在拉取分组…' : '正在获取分组…');
     setGroupProgress({ runId: run.id, name: group.name, pull, skipHooks, total: repos.length, results: [], running: true, cancelling: false });
     try {
       await run.ready;
@@ -183,7 +183,7 @@ export function WelcomePage() {
         else await useRepo.getState().refresh();
       }
     } catch (error) {
-      toast.error(`Group update failed: ${(error as { message?: string })?.message ?? error}`);
+      toast.error(`分组更新失败：${(error as { message?: string })?.message ?? error}`);
     } finally {
       await run.cancellation?.catch(() => undefined);
       if (groupRun.current === run) {
@@ -261,19 +261,19 @@ export function WelcomePage() {
   const openRepository = async (path: string) => {
     if (useRepo.getState().opening !== null) return;
     if (missing.has(path)) {
-      toast.error('This folder no longer exists. Remove it from recents or open it from its new location.');
+      toast.error('此文件夹已不存在。请从最近记录中移除，或从其新位置打开。');
       return;
     }
     try {
       await open(path);
       navigate('/repo');
     } catch (error) {
-      toast.error(`Could not open repository: ${(error as { message?: string }).message ?? error}`);
+      toast.error(`无法打开仓库：${(error as { message?: string }).message ?? error}`);
     }
   };
 
   const browse = async () => {
-    const dir = await pickDirectory('Open a Git repository');
+    const dir = await pickDirectory('打开 Git 仓库');
     if (dir) await openRepository(dir);
   };
 
@@ -304,7 +304,7 @@ export function WelcomePage() {
     setRepoGroup(path, groupId);
     const group = groupId ? groups.find((g) => g.id === groupId) : null;
     const name = recents.find((r) => r.path === path)?.name ?? path;
-    toast.success(group ? `${name} moved to ${group.name}` : `${name} removed from its group`);
+    toast.success(group ? `已将 ${name} 移动至 ${group.name}` : `已从分组中移除 ${name}`);
   };
 
   const renderRow = (repo: RecentRepository, indent: boolean) => {
@@ -369,7 +369,7 @@ export function WelcomePage() {
             {groupName && <span className="shrink-0 truncate text-[11px] text-faint">· {groupName}</span>}
             {gone && (
               <span className="flex shrink-0 items-center gap-1 text-[11px] text-danger">
-                <AlertTriangle className="size-3" /> folder missing
+                <AlertTriangle className="size-3" /> 文件夹缺失
               </span>
             )}
           </span>
@@ -386,7 +386,7 @@ export function WelcomePage() {
           variant="ghost"
           size="icon-sm"
           className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
-          aria-label={`${repo.name} actions`}
+          aria-label={`${repo.name} 操作`}
           onClick={(e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
@@ -407,7 +407,7 @@ export function WelcomePage() {
 
   const renderSection = (zone: string, group: RepoGroup | null, repos: RecentRepository[], first: boolean) => {
     const isCollapsed = !!collapsed[zone];
-    const name = group?.name ?? 'Other';
+    const name = group?.name ?? '其他';
     const openCount = repos.filter((r) => repoTabs.includes(r.path)).length;
     const groupDropHere = group && groupDrop?.id === group.id ? groupDrop.position : null;
     return (
@@ -497,7 +497,7 @@ export function WelcomePage() {
                 variant="ghost"
                 size="icon-sm"
                 className="size-6"
-                aria-label={`${group.name} group actions`}
+                aria-label={`${group.name} 分组操作`}
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   setGroupMenu({ x: rect.left, y: rect.bottom + 4, group, repos });
@@ -508,8 +508,8 @@ export function WelcomePage() {
             </span>
           )}
           {openCount > 0 && (
-            <Hint label={`${openCount} open in tabs`}>
-              <span role="img" className="size-1.5 shrink-0 rounded-full bg-primary" aria-label={`${openCount} open in tabs`} />
+            <Hint label={`${openCount} 个标签页已打开`}>
+              <span role="img" className="size-1.5 shrink-0 rounded-full bg-primary" aria-label={`${openCount} 个标签页已打开`} />
             </Hint>
           )}
           <Badge
@@ -524,7 +524,7 @@ export function WelcomePage() {
           (repos.length > 0 ? (
             repos.map((repo) => renderRow(repo, true))
           ) : (
-            <p className="ml-5 px-2.5 py-2 text-[11px] text-faint">Drag a repository here, or move one from its menu.</p>
+            <p className="ml-5 px-2.5 py-2 text-[11px] text-faint">拖拽仓库到此处，或通过菜单移动。</p>
           ))}
       </div>
     );
@@ -550,11 +550,11 @@ export function WelcomePage() {
             <h1 className="text-2xl font-semibold tracking-tight">
               AngKor<span className="text-primary">Git</span>
             </h1>
-            <p className="text-sm text-muted">Everyday Git, made delightful.</p>
+            <p className="text-sm text-muted">日常 Git，令人愉悦。</p>
           </div>
           <div className="ml-auto">
-            <Hint label="Settings">
-              <Button variant="ghost" size="icon" onClick={() => openDialog('settings')} aria-label="Settings">
+            <Hint label="设置">
+              <Button variant="ghost" size="icon" onClick={() => openDialog('settings')} aria-label="设置">
                 <Settings />
               </Button>
             </Hint>
@@ -570,8 +570,8 @@ export function WelcomePage() {
               <FolderOpen className="size-5" />
             </span>
             <span>
-              <span className="block font-medium">Open repository</span>
-              <span className="block text-xs text-muted">Browse for a local folder</span>
+              <span className="block font-medium">打开仓库</span>
+              <span className="block text-xs text-muted">浏览本地文件夹</span>
             </span>
           </button>
           <button
@@ -582,8 +582,8 @@ export function WelcomePage() {
               <GitBranchPlus className="size-5" />
             </span>
             <span>
-              <span className="block font-medium">Clone repository</span>
-              <span className="block text-xs text-muted">From a remote URL</span>
+              <span className="block font-medium">克隆仓库</span>
+              <span className="block text-xs text-muted">从远端 URL 克隆</span>
             </span>
           </button>
         </div>
@@ -591,12 +591,12 @@ export function WelcomePage() {
         <div className="rounded-lg border border-border bg-surface shadow-soft">
           <div className="flex items-center gap-2 border-b border-border-subtle px-4 py-3">
             <Clock className="size-4 text-muted" />
-            <span className="text-sm font-medium">Recent repositories</span>
+            <span className="text-sm font-medium">最近仓库</span>
             {recents.length > 0 && <span className="text-xs text-faint">{recents.length}</span>}
             {recents.length > 0 && (
               <>
               <span className="ml-auto hidden items-center gap-1.5 text-[10px] text-faint sm:flex">
-                <Kbd>↑↓</Kbd> choose <Kbd>⏎</Kbd> open
+                <Kbd>↑↓</Kbd> 选择 <Kbd>⏎</Kbd> 打开
               </span>
               <div className="relative w-52">
                 <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
@@ -605,20 +605,20 @@ export function WelcomePage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={onSearchKey}
-                  placeholder="Search repositories"
-                  aria-label="Search recent repositories"
+                  placeholder="搜索仓库"
+                  aria-label="搜索最近仓库"
                   className="h-7 pl-8 text-xs"
                 />
               </div>
               </>
             )}
-            <Hint label="Scan a folder for repositories">
+            <Hint label="扫描文件夹查找仓库">
               <Button
                 variant="ghost"
                 size="icon-sm"
                 className={cn(recents.length === 0 && 'ml-auto')}
                 onClick={() => void startRepositoryScan()}
-                aria-label="Scan a folder for repositories"
+                aria-label="扫描文件夹查找仓库"
               >
                 <FolderSearch className="size-3.5" />
               </Button>
@@ -628,18 +628,18 @@ export function WelcomePage() {
             {recents.length === 0 ? (
               <SettingEmpty
                 icon={<FolderGit2 className="size-4" />}
-                title="No repositories yet"
-                description="Open a folder that already has a .git directory, scan a folder full of them, or clone one from a URL. Everything you open shows up here."
+                title="还没有仓库"
+                description="打开一个已有 .git 目录的文件夹，扫描装满仓库的目录，或从 URL 克隆。你打开的一切都会显示在这里。"
                 action={
                   <span className="flex gap-2">
                     <Button variant="secondary" size="sm" onClick={browse}>
-                      <FolderOpen className="size-3.5" /> Open
+                      <FolderOpen className="size-3.5" /> 打开
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => void startRepositoryScan()}>
-                      <FolderSearch className="size-3.5" /> Scan
+                      <FolderSearch className="size-3.5" /> 扫描
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => openDialog('clone')}>
-                      <GitBranchPlus className="size-3.5" /> Clone
+                      <GitBranchPlus className="size-3.5" /> 克隆
                     </Button>
                   </span>
                 }
@@ -648,7 +648,7 @@ export function WelcomePage() {
               filtered.length === 0 ? (
                 <PaneEmpty
                   icon={<Search />}
-                  title="No repositories"
+                  title="没有仓库"
                   description={`Nothing matches “${query.trim()}”.`}
                 />
               ) : (
@@ -677,7 +677,7 @@ export function WelcomePage() {
               )
             }
           >
-            Check for updates
+            检查更新
           </button>
           <span aria-hidden>·</span>
           <button
@@ -687,7 +687,7 @@ export function WelcomePage() {
             onClick={whatsNew.open}
           >
             {whatsNew.unseen && <span aria-hidden className="size-1.5 rounded-full bg-primary" />}
-            What's new
+            更新内容
           </button>
         </p>
       </div>
@@ -700,26 +700,26 @@ export function WelcomePage() {
           <DropdownMenuContent align="start" side="bottom">
             <DropdownMenuLabel className="max-w-72 truncate font-mono">{shortenHome(menu.repo.path)}</DropdownMenuLabel>
             <DropdownMenuItem disabled={missing.has(menu.repo.path)} onClick={() => void openRepository(menu.repo.path)}>
-              <FolderGit2 /> Open
+              <FolderGit2 /> 打开
             </DropdownMenuItem>
             <DropdownMenuItem disabled={missing.has(menu.repo.path)} onClick={() => void ipc.revealPath(menu.repo.path)}>
-              <FolderOpen /> {isMac ? 'Reveal in Finder' : 'Show in file manager'}
+              <FolderOpen /> {isMac ? '在 Finder 中显示' : '在文件管理器中显示'}
             </DropdownMenuItem>
             <RepoGroupSubmenu path={menu.repo.path} />
             <DropdownMenuItem onClick={() => openDialog('repoShortcut', { repoPath: menu.repo.path })}>
-              <Keyboard /> {shortcuts[menu.repo.path] ? 'Change keyboard shortcut…' : 'Keyboard shortcut…'}
+              <Keyboard /> {shortcuts[menu.repo.path] ? '更改键盘快捷键…' : '键盘快捷键…'}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
                 void navigator.clipboard.writeText(menu.repo.path);
-                toast.success('Path copied');
+                toast.success('路径已复制');
               }}
             >
-              <Copy /> Copy path
+              <Copy /> 复制路径
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem destructive onClick={() => void removeRecent(menu.repo.path)}>
-              {missing.has(menu.repo.path) ? <Trash2 /> : <X />} Remove from recents
+              {missing.has(menu.repo.path) ? <Trash2 /> : <X />} 从最近列表中移除
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -739,13 +739,13 @@ export function WelcomePage() {
               disabled={groupMenu.repos.length === 0 || !!busy || !!opening}
               onClick={() => void updateGroup(groupMenu.group, groupMenu.repos, false)}
             >
-              <RefreshCw /> Fetch all
+              <RefreshCw /> 全部获取
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={groupMenu.repos.length === 0 || !!busy || !!opening}
               onClick={() => void updateGroup(groupMenu.group, groupMenu.repos, true)}
             >
-              <ArrowDownToLine /> Pull all (fast-forward only)
+              <ArrowDownToLine /> 全部拉取（仅限快进）
             </DropdownMenuItem>
             {groupMenuHooks?.groupId === groupMenu.group.id && groupMenuHooks.postMerge && (
               <DropdownMenuItem
@@ -766,7 +766,7 @@ export function WelcomePage() {
                 )
               }
             >
-              <FolderOpen /> Open all in tabs
+              <FolderOpen /> 在标签页中全部打开
               <DropdownMenuShortcut>{groupMenu.repos.length}</DropdownMenuShortcut>
             </DropdownMenuItem>
             {(() => {
@@ -781,7 +781,7 @@ export function WelcomePage() {
                     )
                   }
                 >
-                  <X /> Close its tabs
+                  <X /> 关闭其标签页
                   <DropdownMenuShortcut>{openCount}</DropdownMenuShortcut>
                 </DropdownMenuItem>
               );
@@ -791,21 +791,21 @@ export function WelcomePage() {
               disabled={groups.findIndex((g) => g.id === groupMenu.group.id) === 0}
               onClick={() => moveGroupBy(groupMenu.group, -1)}
             >
-              <ArrowUp /> Move up
+              <ArrowUp /> 上移
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={groups.findIndex((g) => g.id === groupMenu.group.id) === groups.length - 1}
               onClick={() => moveGroupBy(groupMenu.group, 1)}
             >
-              <ArrowDown /> Move down
+              <ArrowDown /> 下移
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openDialog('repoGroup', { groupId: groupMenu.group.id, repoPath: null })}>
-              <Pencil /> Edit group…
+              <Pencil /> 编辑分组…
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem destructive onClick={() => void deleteRepoGroup(groupMenu.group, groupMenu.repos.length)}>
-              <Ungroup /> {groupMenu.repos.length > 0 ? 'Ungroup…' : 'Ungroup'}
+              <Ungroup /> {groupMenu.repos.length > 0 ? '解散分组…' : '解散分组'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
