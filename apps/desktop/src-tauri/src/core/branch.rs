@@ -153,9 +153,32 @@ pub fn resolve_branch_ref<'repo>(
 pub fn can_fast_forward(path: &str, target: &str, source: &str) -> AppResult<bool> {
     let repo = super::repo::open(path)?;
     let target_oid = resolve_branch_ref(&repo, target)?.peel_to_commit()?.id();
-    let source_oid = resolve_branch_ref(&repo, source)?.peel_to_commit()?.id();
+    let source_oid = fast_forward_source(&repo, source)?.id();
     let (target_unique, source_unique) = repo.graph_ahead_behind(target_oid, source_oid)?;
     Ok(target_unique == 0 && source_unique > 0)
+}
+
+/// 快进来源：本地分支、远端跟踪分支，或 `HEAD`（含 detached HEAD）。
+fn fast_forward_source<'repo>(
+    repo: &'repo Repository,
+    source: &str,
+) -> AppResult<git2::Commit<'repo>> {
+    if source.eq_ignore_ascii_case("HEAD") {
+        return Ok(repo.head()?.peel_to_commit()?);
+    }
+    let reference = if source.starts_with("refs/") {
+        repo.find_reference(source)?
+    } else {
+        resolve_branch_ref(repo, source)?
+    };
+    let reference = reference.resolve()?;
+    if !reference
+        .name()
+        .is_some_and(|name| name.starts_with("refs/heads/") || name.starts_with("refs/remotes/"))
+    {
+        return Err(AppError::other("来源必须是本地分支、远端跟踪分支或 HEAD"));
+    }
+    Ok(reference.peel_to_commit()?)
 }
 
 fn fast_forward_and_checkout(
@@ -217,19 +240,7 @@ pub fn fast_forward(path: &str, target: &str, source: &str) -> AppResult<OpOutco
     let target_oid = target_ref
         .target()
         .ok_or_else(|| AppError::other("目标必须是本地直接分支"))?;
-    let source_ref = if source.starts_with("refs/") {
-        repo.find_reference(source)?
-    } else {
-        resolve_branch_ref(&repo, source)?
-    };
-    let source_ref = source_ref.resolve()?;
-    if !source_ref
-        .name()
-        .is_some_and(|name| name.starts_with("refs/heads/") || name.starts_with("refs/remotes/"))
-    {
-        return Err(AppError::other("来源必须是本地或远端跟踪分支"));
-    }
-    let source_commit = source_ref.peel_to_commit()?;
+    let source_commit = fast_forward_source(&repo, source)?;
     refuse_if_checked_out_elsewhere(&repo, local_name)?;
     if target_oid == source_commit.id() {
         return Ok(OpOutcome {

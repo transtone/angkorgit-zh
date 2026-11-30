@@ -114,18 +114,32 @@ export const demoRepo: RepositoryInfo = {
 };
 
 let demoHead = demoRepo.headBranch;
+let demoDetachedOid: string | null = null;
 
 export function demoCheckout(name: string): void {
-  if (demoBranches.some((b) => !b.isRemote && b.name === name)) demoHead = name;
+  if (demoBranches.some((b) => !b.isRemote && b.name === name)) {
+    demoHead = name;
+    demoDetachedOid = null;
+  }
+}
+
+/** 演示模式：把 HEAD 放到游离状态（默认放在提示提交上）。 */
+export function demoDetachHead(detached: boolean): void {
+  demoDetachedOid = detached ? ALL_COMMITS[0].oid : null;
 }
 
 export function demoBranchList(): BranchInfo[] {
+  if (demoDetachedOid) return demoBranches.map((b) => (b.isRemote ? b : { ...b, isHead: false }));
   if (demoHead === demoRepo.headBranch) return demoBranches;
   return demoBranches.map((b) => (b.isRemote ? b : { ...b, isHead: b.name === demoHead }));
 }
 
 export function demoRepoAt(path: string): RepositoryInfo {
-  const repo = demoHead === demoRepo.headBranch ? demoRepo : { ...demoRepo, headBranch: demoHead };
+  const base =
+    demoHead === demoRepo.headBranch ? demoRepo : { ...demoRepo, headBranch: demoHead };
+  const repo = demoDetachedOid
+    ? { ...base, headBranch: null, headOid: demoDetachedOid, isDetached: true }
+    : base;
   if (path === demoRepo.path) return repo;
   return { ...repo, path, name: path.split('/').filter(Boolean).pop() ?? path };
 }
@@ -279,6 +293,7 @@ export const demoBranches: BranchInfo[] = [
 ];
 
 const demoRefIndex = (name: string): number => {
+  if (name === 'HEAD') return ALL_COMMITS.findIndex((c) => c.oid === (demoDetachedOid ?? demoHeadOid()));
   const branch = name.startsWith('refs/heads/')
     ? demoBranches.find((b) => !b.isRemote && b.name === name.slice('refs/heads/'.length))
     : name.startsWith('refs/remotes/')
@@ -287,6 +302,9 @@ const demoRefIndex = (name: string): number => {
   const oid = branch?.targetOid ?? demoTags.find((t) => t.name === name)?.targetOid;
   return oid ? ALL_COMMITS.findIndex((c) => c.oid === oid) : -1;
 };
+
+const demoHeadOid = (): string =>
+  demoBranches.find((b) => b.name === demoHead)?.targetOid ?? demoRepo.headOid ?? ALL_COMMITS[0].oid;
 
 export function demoCanFastForward(target: string, source: string): boolean {
   const targetIndex = demoRefIndex(target);

@@ -1,6 +1,6 @@
 # 03 快进功能调整维护清单
 
-状态：双向快进已有实现；detached HEAD 作为来源（把本地分支快进到当前 HEAD）待实现，恢复时以行为为准。历史定位提交 `1244779`；当前源码已包含后续合并结果。整体入口见 [README](README.md)。
+状态：双向快进已实现，含 detached HEAD 作为来源；恢复时以行为为准。历史定位提交 `1244779`；当前源码已包含后续合并结果。整体入口见 [README](README.md)。
 
 整体交互与回归范围统一见 [07 分支与标签交互优化](07-branch-tag-interactions.md)，本文件维护严格快进的引擎与菜单约束。
 
@@ -84,6 +84,6 @@ rtk bun run test:e2e -- --grep 'fast-forward'
 
 现有关键测试覆盖：严格当前分支快进、非当前分支只移动 ref、领先/分叉拒绝、相同 tip 无操作、工作树占用、安全 checkout、非法来源/目标。e2e 覆盖两个方向与不可用菜单隐藏。合并后如果测试改名，按行为找到新用例，不以“过滤后 0 个测试”作为通过。
 
-detached HEAD 作为来源落地后需补：detached HEAD 下把严格落后的本地分支快进（ref 移动、HEAD 与工作区不变）、目标被其他工作树占用时拒绝、分叉拒绝、已是最新返回 `up_to_date`、反向入口不展示。
+detached HEAD 作为来源已有实现与用例：`strict_fast_forward_from_detached_head_moves_only_the_branch`（ref 移动、HEAD 与工作区不变）、`strict_fast_forward_from_detached_head_refuses_diverged_target`（分叉拒绝），e2e `a detached HEAD still lets a behind branch fast-forward to it and offers no reverse` 覆盖入口与反向隐藏。
 
 真实桌面使用临时仓库检查：本地和远端来源、同名分支/标签、非当前分支、无关脏文件、会覆盖的脏文件、占用工作树。切换标签后的快进还需与 04 专项一起验证。所有验证都应使用临时仓库，不能在用户业务仓库里试写操作。

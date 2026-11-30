@@ -566,10 +566,25 @@ export function Sidebar() {
   const branchMenuSource = !branchMenu || branchMenu.branch.isHead ? null
     : branchMenu.branch.isRemote ? `refs/remotes/${branchMenu.branch.name}` : branchMenu.branch.name;
   const currentBranch = repo?.headBranch;
+  const headLabel = currentBranch ?? (repo ? 'HEAD' : null);
+  const headText = currentBranch ?? '当前 HEAD';
   useEffect(() => {
     setBranchMenuFf(null);
-    if (!branchMenuSource || !currentBranch || currentBranch === branchMenuSource) return;
+    if (!branchMenuSource || !headLabel || headLabel === branchMenuSource) return;
     let cancelled = false;
+    if (!currentBranch) {
+      // detached HEAD：只能把落后的本地分支快进到 HEAD。
+      if (branchMenu?.branch.isRemote) return;
+      void ipc
+        .mergeCanFastForward(path, branchMenuSource, 'HEAD')
+        .then((selected) =>
+          !cancelled && setBranchMenuFf({ head: 'HEAD', source: branchMenuSource, current: false, selected }),
+        )
+        .catch(() => !cancelled && setBranchMenuFf(null));
+      return () => {
+        cancelled = true;
+      };
+    }
     void Promise.all([
       ipc.mergeCanFastForward(path, currentBranch, branchMenuSource),
       ipc.mergeCanFastForward(path, branchMenuSource, currentBranch),
@@ -579,7 +594,7 @@ export function Sidebar() {
     return () => {
       cancelled = true;
     };
-  }, [path, branchMenuSource, currentBranch]);
+  }, [path, branchMenuSource, headLabel, currentBranch, branchMenu?.branch.isRemote]);
 
   if (!repo) return null;
 
@@ -1630,7 +1645,7 @@ export function Sidebar() {
             >
               <GitMerge /> 将 {branchMenu.branch.name} 合并到 {repo?.headBranch ?? '当前分支'}
             </DropdownMenuItem>
-            {branchMenuFf?.head === currentBranch && branchMenuFf?.source === branchMenuSource && branchMenuFf.current && (
+            {currentBranch && branchMenuFf?.head === headLabel && branchMenuFf?.source === branchMenuSource && branchMenuFf.current && (
               <DropdownMenuItem
                 onClick={() =>
                   void act(`将 ${currentBranch} 快进到 ${branchMenu.branch.name}`, () => ipc.fastForward(path, currentBranch!, branchMenuSource!), {
@@ -1642,11 +1657,11 @@ export function Sidebar() {
               </DropdownMenuItem>
             )}
             {!branchMenu.branch.isRemote && !branchMenuHeld &&
-              branchMenuFf?.head === currentBranch && branchMenuFf?.source === branchMenuSource && branchMenuFf.selected && (
+              branchMenuFf?.head === headLabel && branchMenuFf?.source === branchMenuSource && branchMenuFf.selected && (
               <DropdownMenuItem
-                onClick={() => void act(`将 ${branchMenu.branch.name} 快进到 ${currentBranch}`, () => ipc.fastForward(path, branchMenu.branch.name, currentBranch!))}
+                onClick={() => void act(`将 ${branchMenu.branch.name} 快进到 ${headText}`, () => ipc.fastForward(path, branchMenu.branch.name, headLabel!))}
               >
-                <FastForward /> 将 {branchMenu.branch.name} 快进到 {currentBranch}
+                <FastForward /> 将 {branchMenu.branch.name} 快进到 {headText}
               </DropdownMenuItem>
             )}
             {!branchMenu.branch.isRemote && (

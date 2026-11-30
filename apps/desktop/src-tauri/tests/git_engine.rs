@@ -386,6 +386,72 @@ fn strict_fast_forward_rejects_nonbranch_sources_and_remote_targets() {
 }
 
 #[test]
+fn strict_fast_forward_from_detached_head_moves_only_the_branch() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    commit_all(&repo, "base");
+    core::branch_create(repo.path(), "target", None, false).unwrap();
+    repo.write("a.txt", "ahead\n");
+    let tip = commit_all(&repo, "ahead");
+    {
+        let git = git2::Repository::open(repo.path()).unwrap();
+        git.set_head_detached(git2::Oid::from_str(&tip).unwrap())
+            .unwrap();
+    }
+    let git = git2::Repository::open(repo.path()).unwrap();
+    assert!(!git.head().unwrap().is_branch());
+    let head = std::fs::read(git.path().join("HEAD")).unwrap();
+    let index = std::fs::read(git.path().join("index")).unwrap();
+
+    assert!(core::can_fast_forward(repo.path(), "target", "HEAD").unwrap());
+    let outcome = core::branch_fast_forward(repo.path(), "target", "HEAD").unwrap();
+    assert_eq!(outcome.status, "fast_forward");
+    assert_eq!(
+        git.refname_to_id("refs/heads/target").unwrap().to_string(),
+        tip
+    );
+    assert_eq!(std::fs::read(git.path().join("HEAD")).unwrap(), head);
+    assert_eq!(std::fs::read(git.path().join("index")).unwrap(), index);
+    assert_eq!(repo.read("a.txt"), "ahead\n");
+
+    // 相同 tip：无写入，返回 up_to_date。
+    let fingerprint = core::ref_fingerprint(repo.path()).unwrap();
+    let again = core::branch_fast_forward(repo.path(), "target", "HEAD").unwrap();
+    assert_eq!(again.status, "up_to_date");
+    assert_eq!(core::ref_fingerprint(repo.path()).unwrap(), fingerprint);
+}
+
+#[test]
+fn strict_fast_forward_from_detached_head_refuses_diverged_target() {
+    let repo = TempRepo::new();
+    repo.write("a.txt", "base\n");
+    commit_all(&repo, "base");
+    core::branch_create(repo.path(), "target", None, true).unwrap();
+    repo.write("target.txt", "target\n");
+    commit_all(&repo, "target only");
+    core::checkout_branch(repo.path(), "master").unwrap();
+    repo.write("master.txt", "master\n");
+    let tip = commit_all(&repo, "master only");
+    {
+        let git = git2::Repository::open(repo.path()).unwrap();
+        git.set_head_detached(git2::Oid::from_str(&tip).unwrap())
+            .unwrap();
+    }
+    let git = git2::Repository::open(repo.path()).unwrap();
+    let target_before = git.refname_to_id("refs/heads/target").unwrap();
+    let fingerprint = core::ref_fingerprint(repo.path()).unwrap();
+
+    assert!(!core::can_fast_forward(repo.path(), "target", "HEAD").unwrap());
+    assert!(core::branch_fast_forward(repo.path(), "target", "HEAD").is_err());
+    assert_eq!(
+        git.refname_to_id("refs/heads/target").unwrap(),
+        target_before
+    );
+    assert_eq!(core::ref_fingerprint(repo.path()).unwrap(), fingerprint);
+    assert_eq!(git.head().unwrap().target().unwrap().to_string(), tip);
+}
+
+#[test]
 fn branch_create_checkout_merge_ff_and_normal() {
     let repo = TempRepo::new();
     repo.write("a.txt", "base\n");

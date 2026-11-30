@@ -2018,6 +2018,60 @@ test('branch menus hide unavailable fast-forwards and advance the selected branc
     .toEqual([['develop', 'main'], ['feature/diff-viewer', 'main']]);
 });
 
+test('a detached HEAD still lets a behind branch fast-forward to it and offers no reverse', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('angkorgit', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('搜索提交…')).toBeVisible({ timeout: 10_000 });
+  await page.evaluate(async () => {
+    const [{ demoDetachHead }, { ipc }] = await Promise.all([
+      import('/src/core/demo.ts'),
+      import('/src/core/ipc.ts'),
+    ]);
+    demoDetachHead(true);
+    const tracker = window as unknown as { __detachedFf: string[][] };
+    tracker.__detachedFf = [];
+    ipc.fastForward = async (_path, target, source) => {
+      tracker.__detachedFf.push([target, source]);
+      return { status: 'fast_forward', message: '快进完成' };
+    };
+    ipc.merge = async () => {
+      throw new Error('Fast-forward must not use merge');
+    };
+  });
+  await page.evaluate(() => {
+    void import('/src/features/repository/store.ts').then(({ useRepo }) => {
+      useRepo.setState({ worktrees: [] });
+      void useRepo.getState().refresh();
+    });
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { useRepo } = await import('/src/features/repository/store.ts');
+        return useRepo.getState().repo?.isDetached ?? false;
+      }),
+    )
+    .toBe(true);
+
+  const sidebar = page.getByRole('complementary', { name: '分支与引用' });
+  await sidebar.getByText('develop', { exact: true }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: /^将 .+ 快进到 当前 HEAD$/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /将 当前 HEAD 快进到/ })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: /^将 .+ 快进到 当前 HEAD$/ }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __detachedFf: string[][] }).__detachedFf))
+    .toEqual([['develop', 'HEAD']]);
+
+  // HEAD 已在该提交上：不提供可执行快进，也不提供反向入口。
+  await page.evaluate(async () => {
+    const { useRepo } = await import('/src/features/repository/store.ts');
+    useRepo.setState({ worktrees: [] });
+  });
+  await sidebar.getByText('main', { exact: true }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: /快进到 当前 HEAD/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /将 当前 HEAD 快进到/ })).toHaveCount(0);
+});
+
 test('fast-forward menus hide self, diverged and occupied branches', async ({ page }) => {
   await page.goto('/');
   await page.getByText('angkorgit', { exact: true }).first().click();

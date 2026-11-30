@@ -108,7 +108,7 @@
 - 反方向不提供：detached HEAD 不能作为快进目标，也不把 HEAD 快进到所选分支。
 - 拒绝分叉、覆盖本地修改及修改其他工作树占用的分支。
 
-状态：双向快进已实现；detached HEAD 作为来源待实现。
+状态：双向快进已实现，含 detached HEAD 作为来源。
 
 维护入口：[07 整体交互](07-branch-tag-interactions.md)。
 引擎约束：[03 严格快进](03-fast-forward.md)。

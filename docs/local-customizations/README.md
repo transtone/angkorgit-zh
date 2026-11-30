@@ -301,7 +301,7 @@ rtk cargo test --locked \
 
 - 完整保留：严格快进双向菜单与引擎、远端标签状态与来源删除、项目切换快照与过期保护、中文 AI 提示词与报告解析、Cravatar、紧凑样式与局部加载、Bun 工具链与中文发布渠道。
 - 上游已等价实现：`tooltip`/`error` 重试入口（`toastActionError`）、钩子失败与警告弹窗、`IndexLock` 批量丢弃、分组取消。
-- 待恢复：detached HEAD 作为快进来源（见 03）。
+- 已补齐（本轮后续提交）：detached HEAD 作为快进来源（见 03）——Rust `fast_forward`/`can_fast_forward` 接受 `HEAD`，图与侧栏菜单支持“将所选本地分支快进到当前 HEAD”并隐去反向入口，新增 2 个 Rust 用例与 1 个 e2e 用例。
 
 **限制与当轮状态**
 

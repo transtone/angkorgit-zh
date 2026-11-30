@@ -102,10 +102,26 @@ export function CommitGraph({ foregroundLoading = false }: { foregroundLoading?:
       ? refMenu.ref.kind === 'remoteBranch' ? refMenu.ref.name : refMenu.ref.shorthand
       : null;
   const currentBranch = repo?.headBranch;
+  // 游离 HEAD 下仍有可快进的来源：用 HEAD 代表当前提交。
+  const headLabel = currentBranch ?? (repo ? 'HEAD' : null);
+  const headText = currentBranch ?? '当前 HEAD';
   useEffect(() => {
     setRefMenuFf(null);
-    if (!refMenuSource || !currentBranch || currentBranch === refMenuSource) return;
+    if (!refMenuSource || !headLabel || headLabel === refMenuSource) return;
     let cancelled = false;
+    if (!currentBranch) {
+      // detached HEAD：只能把落后的本地分支快进到 HEAD，反向需要分支作为目标。
+      if (refMenu?.ref.kind !== 'localBranch') return;
+      void ipc
+        .mergeCanFastForward(path, refMenuSource, 'HEAD')
+        .then((selected) =>
+          !cancelled && setRefMenuFf({ head: 'HEAD', source: refMenuSource, current: false, selected }),
+        )
+        .catch(() => !cancelled && setRefMenuFf(null));
+      return () => {
+        cancelled = true;
+      };
+    }
     void Promise.all([
       ipc.mergeCanFastForward(path, currentBranch, refMenuSource),
       ipc.mergeCanFastForward(path, refMenuSource, currentBranch),
@@ -115,7 +131,7 @@ export function CommitGraph({ foregroundLoading = false }: { foregroundLoading?:
     return () => {
       cancelled = true;
     };
-  }, [path, refMenuSource, currentBranch]);
+  }, [path, refMenuSource, headLabel, currentBranch, refMenu?.ref.kind]);
   const graphFocusSeq = useUi((s) => s.graphFocusSeq);
   useEffect(() => {
     if (graphFocusSeq > 0) scrollRef.current?.focus();
@@ -903,7 +919,7 @@ export function CommitGraph({ foregroundLoading = false }: { foregroundLoading?:
                 >
                   <GitMerge /> 将 {refMenu.ref.shorthand} 合并到 {repo?.headBranch ?? '当前分支'}
                 </DropdownMenuItem>
-                {refMenuFf?.head === currentBranch && refMenuFf?.source === refMenuSource && refMenuFf.current && (
+                {currentBranch && refMenuFf?.head === headLabel && refMenuFf?.source === refMenuSource && refMenuFf.current && (
                   <DropdownMenuItem
                     onClick={() =>
                       void act(`将 ${currentBranch} 快进到 ${refMenu.ref.shorthand}`, () => ipc.fastForward(path, currentBranch!, refMenuSource!), {
@@ -915,11 +931,11 @@ export function CommitGraph({ foregroundLoading = false }: { foregroundLoading?:
                   </DropdownMenuItem>
                 )}
                 {refMenu.ref.kind === 'localBranch' && !worktreeBranches.has(refMenu.ref.shorthand) &&
-                  refMenuFf?.head === currentBranch && refMenuFf?.source === refMenuSource && refMenuFf.selected && (
+                  refMenuFf?.head === headLabel && refMenuFf?.source === refMenuSource && refMenuFf.selected && (
                   <DropdownMenuItem
-                    onClick={() => void act(`将 ${refMenu.ref.shorthand} 快进到 ${currentBranch}`, () => ipc.fastForward(path, refMenu.ref.shorthand, currentBranch!))}
+                    onClick={() => void act(`将 ${refMenu.ref.shorthand} 快进到 ${headText}`, () => ipc.fastForward(path, refMenu.ref.shorthand, headLabel!))}
                   >
-                    <FastForward /> 将 {refMenu.ref.shorthand} 快进到 {currentBranch}
+                    <FastForward /> 将 {refMenu.ref.shorthand} 快进到 {headText}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
