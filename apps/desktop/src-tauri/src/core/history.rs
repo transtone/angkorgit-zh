@@ -100,6 +100,12 @@ fn ref_decorations(repo: &Repository) -> HashMap<Oid, Vec<RefInfo>> {
     }
     for reference in read_references(repo) {
         let name = reference.name().unwrap_or("").to_string();
+        // refs/remotes/<remote>/HEAD 是符号引用，只表示远端默认分支指向，与侧栏一致地不显示。
+        if reference.symbolic_target().is_some()
+            || (name.starts_with("refs/remotes/") && name.ends_with("/HEAD"))
+        {
+            continue;
+        }
         let mut shorthand = reference.shorthand().unwrap_or("").to_string();
         let remote_tag = super::remote::remote_tag_source(repo, &name);
         let kind = if let Some((_, tag)) = &remote_tag {

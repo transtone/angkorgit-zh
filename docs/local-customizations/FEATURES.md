@@ -67,6 +67,7 @@
 - 当前分支优先显示，标记与实际检出分支一致。
 - 引用标记悬停及对应右键菜单打开期间保持同色系强调：底色透明度 16% → 24%，边框 45% → 65%，文字略增强，过渡 120ms；不反白、不增加阴影、不改变字重或尺寸。同组其他标记保持原色，当前分支的实色标记保持原样。
 - 独立远端引用保留远端前缀，避免同名引用混淆。
+- 远端默认分支（`refs/remotes/<remote>/HEAD`）是符号引用，只表示远端默认分支指向，不作为独立引用显示，也不占 `+N`；需要表达时作为所属分支的角标。侧栏与图表必须一致，不能用颜色表达默认分支身份。已实现：`core/history.rs` 过滤符号引用及 `refs/remotes/*/HEAD`，`tests/remote_head_decoration.rs` 覆盖。
 - 整行提交右键菜单打开时保持目标行的 hover 背景，不改变原有单选或多选；分支/标签右键不额外高亮行。关闭菜单恢复正常悬停规则，菜单层级高于引用浮层。
 - 第一个引用与后续引用打开右键菜单时均保持引用列表展开、内容可见，鼠标进入菜单也不收起。
 - `+N` 是静态数量提示，默认光标，无按钮语义或点击/双击/右键操作，不改变行选中；保留悬停展开引用列表。
@@ -99,7 +100,7 @@
 
 实现与验证：[06 远端引用状态](06-remote-ref-status.md)。
 
-合并后重点核对 `GraphRow.tsx`、`TagRemoteStatus.tsx`、`CommitGraph.tsx`、`Sidebar.tsx` 与中文词典；对应测试包括 `tests/e2e/graphContextSelection.spec.ts`、`refLayout.spec.ts`、`remoteTags.spec.ts`、`tagDeleteSources.spec.ts`、`tagRemoteStatus.spec.ts`，以及 `tests/unit/remoteTagGroups.test.ts`、`tagRemoteStatus.test.ts` 和 Rust `tests/tag_delete_sources.rs`。验证 hover 与菜单锁定、行选中不变、静态 `+N`、同名标签跨提交保留、来源删除范围、浮层层级及失败提示，不以单元测试代替界面检查。
+合并后重点核对 `GraphRow.tsx`、`TagRemoteStatus.tsx`、`CommitGraph.tsx`、`Sidebar.tsx` 与中文词典；另核对 `core/history.rs` 的 `ref_decorations` 是否又把 `refs/remotes/*/HEAD` 归入 `remoteBranch`（上游基线如此，侧栏 `core/branch.rs` 已过滤 `*/HEAD`，两处需一致）；对应测试包括 `tests/e2e/graphContextSelection.spec.ts`、`refLayout.spec.ts`、`remoteTags.spec.ts`、`tagDeleteSources.spec.ts`、`tagRemoteStatus.spec.ts`，以及 `tests/unit/remoteTagGroups.test.ts`、`tagRemoteStatus.test.ts` 和 Rust `tests/tag_delete_sources.rs`。验证 hover 与菜单锁定、行选中不变、静态 `+N`、同名标签跨提交保留、来源删除范围、浮层层级及失败提示，不以单元测试代替界面检查。
 
 **双向严格快进菜单**
 
