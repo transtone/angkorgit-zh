@@ -11,11 +11,11 @@ test('long remote refs overlay the original chip without moving the overflow cou
   await page.evaluate(async () => {
     const { useGraph } = await import('/src/features/graph/store.ts');
     useGraph.setState({ commits: useGraph.getState().commits.map((commit, i) => i === 0 ? {
-      ...commit, refs: ['HEAD', 'main'].map((name) => ({ kind: 'remoteBranch', name: `refs/remotes/upstream/${name}`, shorthand: `upstream/${name}` })),
+      ...commit, refs: ['release/windows-x64-installer-preview', 'main'].map((name) => ({ kind: 'remoteBranch', name: `refs/remotes/upstream/${name}`, shorthand: `upstream/${name}` })),
     } : commit) });
   });
   const row = page.getByRole('row').first();
-  const chip = row.locator('[data-ref-name="refs/remotes/upstream/HEAD"]');
+  const chip = row.locator('[data-ref-name="refs/remotes/upstream/release/windows-x64-installer-preview"]');
   const count = row.getByRole('note', { name: '还有 1 个引用' });
   await page.getByRole('row').nth(1).click();
   const selected = page.locator('[role="row"][aria-selected="true"]');
@@ -49,7 +49,7 @@ test('long remote refs overlay the original chip without moving the overflow cou
   expect(await count.boundingBox()).toEqual(before.count);
   const cell = await chip.locator('..').boundingBox();
   const panelBox = await panel.boundingBox();
-  const first = await panel.locator('[data-ref-name="refs/remotes/upstream/HEAD"]').boundingBox();
+  const first = await panel.locator('[data-ref-name="refs/remotes/upstream/release/windows-x64-installer-preview"]').boundingBox();
   if (!before.chip || !first || !panelBox) throw new Error('Missing reference geometry');
   expect(Math.abs(first.x - before.chip.x)).toBeLessThan(0.5);
   expect(Math.abs(first.y - before.chip.y)).toBeLessThan(0.5);
@@ -58,6 +58,8 @@ test('long remote refs overlay the original chip without moving the overflow cou
     const color = getComputedStyle(el).backgroundColor;
     return color.includes(' / ') ? Number(color.split(' / ')[1].replace(')', '')) : color.startsWith('rgba(') ? Number(color.split(',')[3].replace(')', '')) : 1;
   })).toBe(1);
+  // 演示仓库只有一个远端，远端分支标签去掉 upstream/ 前缀，完整引用仍在 data-ref-name 上。
+  await expect(chip).toHaveText('release/windows-x64-installer-preview');
   expect(panelBox.x).toBeGreaterThanOrEqual(0);
   await expect(chip).not.toHaveAttribute('title');
   await expect(panel.locator('[title]')).toHaveCount(0);
