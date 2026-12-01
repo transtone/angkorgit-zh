@@ -4,6 +4,13 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本遵循
 [语义化版本](https://semver.org/)。
 
+## [0.28.2] — 2026-12-01
+
+### 修复
+
+- 提交图与提交详情不再把远端默认分支（`origin/HEAD`）画成一枚独立引用：它只是指向已显示的远端分支，侧栏本来就过滤，现已与图表一致。
+- 提交列表、提交详情与文件历史的时间改用提交时间（committer date），与列表排序同源；rebase 后的提交不再出现“13 天前”排在“12 天前”下面的假逆序。作者撰写时间仍在提交详情中保留。
+
 ## [0.28.1] — 2026-11-30
 
 ### 改进
@@ -2044,7 +2051,8 @@ The first release. 🏛️
 - AI assistant with pluggable providers (OpenAI, Anthropic, Gemini, Ollama,
   LM Studio): commit messages, diff/conflict explanations, PR descriptions, reviews
 
-[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.2...HEAD
+[0.28.2]: https://github.com/cheat2001/angkorgit/compare/v0.28.1...v0.28.2
 [0.28.0]: https://github.com/cheat2001/angkorgit/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/cheat2001/angkorgit/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/cheat2001/angkorgit/compare/v0.25.0...v0.26.0
