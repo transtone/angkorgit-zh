@@ -4,6 +4,12 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本遵循
 [语义化版本](https://semver.org/)。
 
+## [0.28.3] — 2026-12-01
+
+### 改进
+
+- 仓库只有一个远端时，远端分支标签只显示分支名，不再带 `origin/` 前缀，云图标与悬停提示仍给出完整引用；存在多个远端时仍保留前缀，避免同名分支混淆。过期跟踪引用无论远端数量都保留前缀。
+
 ## [0.28.2] — 2026-12-01
 
 ### 修复
@@ -2051,7 +2057,8 @@ The first release. 🏛️
 - AI assistant with pluggable providers (OpenAI, Anthropic, Gemini, Ollama,
   LM Studio): commit messages, diff/conflict explanations, PR descriptions, reviews
 
-[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.2...HEAD
+[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.3...HEAD
+[0.28.3]: https://github.com/cheat2001/angkorgit/compare/v0.28.2...v0.28.3
 [0.28.2]: https://github.com/cheat2001/angkorgit/compare/v0.28.1...v0.28.2
 [0.28.0]: https://github.com/cheat2001/angkorgit/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/cheat2001/angkorgit/compare/v0.26.0...v0.27.0
