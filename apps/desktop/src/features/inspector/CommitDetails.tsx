@@ -193,7 +193,7 @@ function CompareRow({ label, commit }: { label: string; commit: CommitInfo | nul
           <span className="min-w-0 truncate text-foreground" title={commit.summary}>
             {commit.summary}
           </span>
-          <span className="ml-auto shrink-0 text-faint">{timeAgo(commit.author.time)}</span>
+          <span className="ml-auto shrink-0 text-faint">{timeAgo(commit.committer.time)}</span>
         </>
       ) : (
         <span className="text-faint">正在加载…</span>

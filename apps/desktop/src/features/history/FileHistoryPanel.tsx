@@ -418,7 +418,7 @@ export function FileHistoryPanel({ file }: { file: string }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs text-foreground">{commit.summary}</span>
                       <span className="block truncate text-[11px] text-muted">
-                        {commit.author.name} · {timeAgo(commit.author.time)}
+                        {commit.author.name} · {timeAgo(commit.committer.time)}
                       </span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">

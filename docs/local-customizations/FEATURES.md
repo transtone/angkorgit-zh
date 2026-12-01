@@ -154,6 +154,19 @@
 
 维护入口：[02 页面样式](02-page-styles.md)。
 
+#### 提交列表时间显示
+
+状态：已实现。
+记录更新：2026-12-01。
+
+- 提交图日期列、提交详情头部与文件历史的时间使用提交时间（committer date），与列表排序键同源。
+- 作者撰写时间仍保留在提交详情的作者信息处；作者与提交者不同时提示“由 X 提交”。
+- 上游基线用 author time 显示、committer time 排序，rebase 后会出现时间逆序；合并后必须按本条恢复。
+
+维护入口：[08 提交列表时间显示](08-commit-list-time.md)。
+
+合并后重点核对 `GraphRow.tsx` 日期列、`CommitDetails.tsx` 头部、`FileHistoryPanel.tsx` 与 `tests/unit/graphRowDate.test.ts`：行内时间必须与 `core/history.rs` 的 `Sort::TOPOLOGICAL | Sort::TIME` 同源。
+
 ### 4. 隐私安全增强与风控分类
 
 维护入口：[05 风控](05-risk-control.md)。

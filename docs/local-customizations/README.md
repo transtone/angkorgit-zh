@@ -46,6 +46,12 @@
 
 缓存、阅读状态与异步保护。
 
+### 提交列表时间
+
+[08 提交列表时间显示](08-commit-list-time.md)
+
+committer time 显示与拓扑 + 提交时间排序同源。
+
 ### 风控
 
 [05 风控](05-risk-control.md)

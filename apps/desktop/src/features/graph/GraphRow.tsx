@@ -737,9 +737,9 @@ export const CommitRow = memo(function CommitRow({
           'w-[4.5rem] shrink-0 whitespace-nowrap text-[11px] text-faint',
           columns.message ? 'text-right' : 'text-left',
         )}
-        title={formatDate(commit.author.time)}
+        title={formatDate(commit.committer.time)}
       >
-        {timeAgo(commit.author.time)}
+        {timeAgo(commit.committer.time)}
       </span>
       )}
       {!columns.message && <span className="min-w-0 flex-1" />}
