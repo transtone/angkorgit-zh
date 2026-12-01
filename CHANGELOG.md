@@ -4,6 +4,12 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本遵循
 [语义化版本](https://semver.org/)。
 
+## [0.28.4] — 2026-12-01
+
+### 修复
+
+- 0.28.3 的发布构建失败：引用列的端到端用例仍按带 `origin/` 前缀的旧宽度断言。测试改为用更长的远端分支名制造溢出，并在行内直接右键标签；功能本身不变。
+
 ## [0.28.3] — 2026-12-01
 
 ### 改进
@@ -2057,7 +2063,8 @@ The first release. 🏛️
 - AI assistant with pluggable providers (OpenAI, Anthropic, Gemini, Ollama,
   LM Studio): commit messages, diff/conflict explanations, PR descriptions, reviews
 
-[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.3...HEAD
+[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.4...HEAD
+[0.28.4]: https://github.com/cheat2001/angkorgit/compare/v0.28.3...v0.28.4
 [0.28.3]: https://github.com/cheat2001/angkorgit/compare/v0.28.2...v0.28.3
 [0.28.2]: https://github.com/cheat2001/angkorgit/compare/v0.28.1...v0.28.2
 [0.28.0]: https://github.com/cheat2001/angkorgit/compare/v0.27.0...v0.28.0

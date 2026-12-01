@@ -1,4 +1,4 @@
-const FALLBACK_VERSION = '0.28.3';
+const FALLBACK_VERSION = '0.28.4';
 
 async function latestReleaseVersion(): Promise<string> {
   try {
