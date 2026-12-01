@@ -742,6 +742,7 @@ export function CommitGraph({ foregroundLoading = false }: { foregroundLoading?:
                     worktrees={worktreeBranches}
                     resettableBranches={localBranchNames}
                     staleRemoteRefs={staleRemoteRefs}
+                    hideRemotePrefix={remotes.length <= 1}
                     refMenuOpen={refMenu?.commit.oid === commit.oid}
                     activeRefName={refMenu?.commit.oid === commit.oid ? refMenu.ref.name : undefined}
                     onCloseRefMenu={closeRefMenu}

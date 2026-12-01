@@ -276,7 +276,7 @@ export interface RefGroup {
 const groupRank = (g: RefGroup, headBranch: string | null) =>
   g.detachedHead ? 0 : g.local ? (g.label === headBranch ? 1 : 2) : g.remote ? 3 : g.stash ? 5 : 4;
 
-export function groupRefs(refs: RefInfo[], headBranch: string | null = null, staleRemoteRefs?: ReadonlySet<string>): RefGroup[] {
+export function groupRefs(refs: RefInfo[], headBranch: string | null = null, staleRemoteRefs?: ReadonlySet<string>, hideRemotePrefix = false): RefGroup[] {
   const out: RefGroup[] = [];
   const index = new Map<string, number>();
   const tags = new Map<string, RefGroup>();
@@ -304,7 +304,8 @@ export function groupRefs(refs: RefInfo[], headBranch: string | null = null, sta
         local.remote = true;
         (local.remoteNames ??= []).push(ref.shorthand);
       } else {
-        out.push({ label: ref.shorthand, primary: ref, local: false, remote: true, tag: false, detachedHead: false, stale });
+        // 只有一个远端时，远端分支不再带 origin/ 前缀；云图标与悬停提示仍给出完整引用。
+        out.push({ label: hideRemotePrefix && !stale ? base : ref.shorthand, primary: ref, local: false, remote: true, tag: false, detachedHead: false, stale });
       }
     } else if (ref.kind === 'stash') {
       out.push({ label: ref.shorthand, primary: ref, local: false, remote: false, tag: false, detachedHead: false, stash: true });
@@ -468,6 +469,7 @@ function RefCell({
   worktrees,
   resettableBranches,
   staleRemoteRefs,
+  hideRemotePrefix = false,
   refMenuOpen = false,
   activeRefName,
   onCloseRefMenu,
@@ -483,6 +485,7 @@ function RefCell({
   worktrees?: ReadonlyMap<string, string>;
   resettableBranches?: ReadonlySet<string>;
   staleRemoteRefs?: ReadonlySet<string>;
+  hideRemotePrefix?: boolean;
   refMenuOpen?: boolean;
   activeRefName?: string;
   onCloseRefMenu?: () => void;
@@ -500,7 +503,7 @@ function RefCell({
     const first = cellRef.current?.querySelector('[data-ref-name]')?.getBoundingClientRect();
     if (cell && first) setPanelOffset({ sideOffset: first.top - cell.bottom, alignOffset: first.left - cell.left });
   }, [panelOpen]);
-  const groups = groupRefs(refs, headBranch, staleRemoteRefs);
+  const groups = groupRefs(refs, headBranch, staleRemoteRefs, hideRemotePrefix);
   const shown = fitGroups(groups, width - 8, isHead);
   const hidden = groups.slice(shown.length);
   const headOf = (list: RefGroup[]) => {
@@ -603,6 +606,7 @@ interface Props {
   worktrees?: ReadonlyMap<string, string>;
   resettableBranches?: ReadonlySet<string>;
   staleRemoteRefs?: ReadonlySet<string>;
+  hideRemotePrefix?: boolean;
   refMenuOpen?: boolean;
   onCloseRefMenu?: () => void;
   onSelect: (oid: string, event: React.MouseEvent) => void;
@@ -626,6 +630,7 @@ export const CommitRow = memo(function CommitRow({
   worktrees,
   resettableBranches,
   staleRemoteRefs,
+  hideRemotePrefix,
   refMenuOpen,
   activeRefName,
   onCloseRefMenu,
@@ -648,6 +653,7 @@ export const CommitRow = memo(function CommitRow({
       worktrees={worktrees}
       resettableBranches={resettableBranches}
       staleRemoteRefs={staleRemoteRefs}
+      hideRemotePrefix={hideRemotePrefix}
       refMenuOpen={refMenuOpen}
       activeRefName={activeRefName}
       onCloseRefMenu={onCloseRefMenu}
