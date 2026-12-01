@@ -1,6 +1,6 @@
 [package]
 name = "angkorgit"
-version = "0.28.2"
+version = "0.28.1"
 authors = ["AngKorGit Contributors"]
 license = "MIT"
 edition = "2021"
