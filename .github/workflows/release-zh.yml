@@ -1,10 +1,12 @@
 name: 发布中文版
 
 # 推送版本 tag 后检查版本、运行测试，再构建并发布签名的 Windows 安装包。
+# 也支持手动试运行：从清单版本取号，只跑测试与 Windows 打包并上传产物，不建 tag、不发 Release。
 on:
   push:
     tags:
       - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -34,15 +36,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - name: tag 版本号与仓库一致
+      - name: 确定版本号
         id: version
         env:
-          TAG_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           bun -e '
-            const tag = process.env.TAG_NAME;
-            if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error("版本 tag 格式应为 vX.Y.Z");
-            const version = tag.slice(1);
+            const dryRun = process.env.EVENT_NAME === "workflow_dispatch";
             const base = "apps/desktop/src-tauri/";
             const versions = {
               "package.json": (await Bun.file("package.json").json()).version,
@@ -54,14 +55,19 @@ jobs:
               "apps/website/src/lib/site.ts": (/FALLBACK_VERSION = .(\d+\.\d+\.\d+)./.exec(await Bun.file("apps/website/src/lib/site.ts").text()) ?? [])[1],
               "apps/website/src/components/mock/AppFrame.astro": (/>v(\d+\.\d+\.\d+)</.exec(await Bun.file("apps/website/src/components/mock/AppFrame.astro").text()) ?? [])[1],
             };
+            // 试运行不发版，版本号只取自清单，用来验证打包流程；正式发版以 tag 为准并校验清单一致。
+            const tag = dryRun ? `v${versions["package.json"]}` : process.env.REF_NAME;
+            if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error("版本 tag 格式应为 vX.Y.Z");
+            const version = tag.slice(1);
             for (const [file, actual] of Object.entries(versions)) {
               if (actual !== version) throw new Error(`${file} 版本 ${actual} 与 tag ${tag} 不一致，请先合并版本升级。`);
             }
             const { appendFileSync } = await import("node:fs");
             appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
-            console.log(`版本检查通过：${version}`);
+            console.log(dryRun ? `试运行：版本取自清单 ${version}，不建 tag、不发 Release` : `版本检查通过：${version}`);
           '
       - name: 检查 tag（允许同一提交重试）
+        if: github.event_name == 'push'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -181,6 +187,7 @@ jobs:
           path: release/*
           if-no-files-found: error
       - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push'
         with:
           tag_name: ${{ github.ref_name }}
           target_commitish: ${{ github.sha }}

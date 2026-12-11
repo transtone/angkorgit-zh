@@ -240,7 +240,7 @@
 
 #### 触发与版本检查
 
-- 仅推送 `vX.Y.Z` tag 触发中文版发布。
+- 仅推送 `vX.Y.Z` tag 触发中文版发布；`workflow_dispatch` 只做试运行，产物上传为 artifact，不建 tag、不发 Release。
 - tag 版本必须与各应用清单版本一致。
 - CI 与 Website 仅手动触发。
 - 上游同步人工执行，不另建独立同步入口。

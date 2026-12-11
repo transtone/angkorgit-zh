@@ -134,10 +134,11 @@ committer time 显示与拓扑 + 提交时间排序同源。
 
 ### 工作流与版本
 
-- `.github/workflows/release-zh.yml` 仅响应推送 `vX.Y.Z` tag。
-- 发布前核对根及桌面 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock`、网站回退版本（`apps/website/src/lib/site.ts`）与演示窗口版本号（`AppFrame.astro`）与 tag 版本；`release-zh.yml` 的版本闸门已覆盖这七处，任一不一致会直接失败。
+- `.github/workflows/release-zh.yml` 只在推送 `vX.Y.Z` tag 时发布，另支持 `workflow_dispatch` 试运行。
+- 试运行（手动 Run workflow）从清单取版本号，跑同一套测试与 Windows 打包、签名校验并上传 `windows-release-<版本>` 产物，但**不建 tag、不发 Release**；`检查 tag` 与 `softprops/action-gh-release` 两步只在 tag 推送时执行。发版前先用它验证编译与打包，避免出错后重复改版本号。
+- 发布前核对根及桌面 `package.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock`、网站回退版本（`apps/website/src/lib/site.ts`）与演示窗口版本号（`AppFrame.astro`）与 tag 版本；`release-zh.yml` 的版本闸门已覆盖这七处，任一不一致会直接失败（试运行时同样校验，以清单版本为准）。
 - 核对后运行测试、构建 Windows 安装包、签名及发布更新元数据。Windows 上 `cargo test` 用 `-j 2`，避开并行链接触发的页面文件不足。
-- 不要恢复普通 push/PR、Release 事件或手动发布触发器。
+- 不要恢复普通 push/PR、Release 事件或手动**发布**触发器；试运行只建产物，不能变成第二个发布入口。
 - `.github/workflows/ci.yml` 与 `website.yml` 仅 `workflow_dispatch`。
 - 上游同步按本地人工流程执行，不新建独立 upstream-sync 文件或自动同步工作流。
 
