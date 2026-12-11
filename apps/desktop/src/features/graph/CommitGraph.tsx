@@ -110,7 +110,7 @@ export function CommitGraph({ foregroundLoading = false }: { foregroundLoading?:
     if (!refMenuSource || !headLabel || headLabel === refMenuSource) return;
     let cancelled = false;
     if (!currentBranch) {
-      // detached HEAD：只能把落后的本地分支快进到 HEAD，反向需要分支作为目标。
+      // 游离的 HEAD：只能把落后的本地分支快进到 HEAD，反向需要分支作为目标。
       if (refMenu?.ref.kind !== 'localBranch') return;
       void ipc
         .mergeCanFastForward(path, refMenuSource, 'HEAD')

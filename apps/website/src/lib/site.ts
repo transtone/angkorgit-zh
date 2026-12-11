@@ -1,4 +1,4 @@
-const FALLBACK_VERSION = '0.28.4';
+const FALLBACK_VERSION = '0.29.1';
 
 async function latestReleaseVersion(): Promise<string> {
   try {
@@ -29,7 +29,7 @@ export const SITE = {
   codeOfConduct: 'https://github.com/transtone/angkorgit-zh/blob/main/CODE_OF_CONDUCT.md',
   security: 'https://github.com/transtone/angkorgit-zh/blob/main/SECURITY.md',
   ci: 'https://github.com/transtone/angkorgit-zh/actions/workflows/ci.yml',
-  buyMeACoffee: 'https://buymeacoffee.com/chansocheatsok',
+  sponsor: 'https://github.com/sponsors/cheat2001',
   tagline: '日常 Git，令人愉悦。',
   latestVersion: await latestReleaseVersion(),
   latestUrl: 'https://github.com/transtone/angkorgit-zh/releases',

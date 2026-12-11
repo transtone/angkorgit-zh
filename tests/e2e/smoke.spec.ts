@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { filterFiles } from '../../packages/core/src/git/fileFilter';
 import { demoStatus } from '../../apps/desktop/src/core/demo';
 
@@ -999,6 +999,8 @@ test('提交框将摘要行与较小的描述分隔开', async ({ page }) => {
 
   await summary.fill('');
   await expect(page.getByRole('button', { name: /^提交 \d+ 个文件$/ })).toBeDisabled();
+  await page.getByRole('button', { name: /^提交 \d+ 个文件$/ }).locator('..').hover();
+  await expect(page.getByRole('tooltip').getByText('填写提交摘要后即可提交')).toBeVisible();
   await description.click();
   await description.fill('');
   await description.press('Backspace');
@@ -1098,6 +1100,46 @@ test('a hook that fails after a tab switch stays with its repository and offers 
   await expect(dialog).toBeHidden();
   await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(summary).toHaveValue('fix: started in angkorgit');
+});
+
+test('a pull that finishes after a tab switch leaves the other tab\'s graph alone', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('angkorgit', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('搜索提交…')).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('option', { name: 'temple-ui' }).click();
+  const tabs = page.getByRole('tab');
+  await expect(tabs).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+1');
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+
+  await page.evaluate(async () => {
+    const { ipc } = await import('/src/core/ipc.ts');
+    const held = window as unknown as { __pullPaths: string[]; __finishPull?: () => void };
+    held.__pullPaths = [];
+    ipc.pull = (path) =>
+      new Promise((resolve) => {
+        held.__pullPaths.push(path);
+        held.__finishPull = () => resolve({ status: 'fast_forward', message: 'Fast-forwarded main (held)' });
+      });
+  });
+  await page.getByRole('button', { name: /^拉取( \d+)?$/ }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __pullPaths: string[] }).__pullPaths.length))
+    .toBe(1);
+
+  await page.keyboard.press('ControlOrMeta+2');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  const row = page.getByRole('row').filter({ hasText: /\S/ }).nth(3);
+  await row.click();
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+
+  await page.evaluate(() => (window as unknown as { __finishPull: () => void }).__finishPull());
+  await expect(page.getByText('Fast-forwarded main (held)')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+  expect(await page.getByRole('row', { selected: true }).count()).toBe(1);
 });
 
 test('a commit hook keeps the commit busy and reports its failure while a graph commit is selected', async ({ page }) => {
@@ -2913,6 +2955,347 @@ test('settings remembers a clone destination and the clone dialog starts there',
   await expect(page.getByPlaceholder('目标文件夹')).toHaveValue('/tmp/repos');
 });
 
+async function openCloneWithTwoAccounts(page: Page) {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const { ipc } = await import('/src/core/ipc.ts');
+    const accounts = await ipc.accountList();
+    ipc.accountList = async () => [...accounts, {
+      host: 'github.com', username: 'demo-work', provider: 'github', verified: true,
+    }];
+    const accountRepositories = ipc.accountRepositories;
+    ipc.accountRepositories = async (account, cursor) => account.username === 'demo-work'
+      ? {
+          repositories: ['temple-labs/billing-service', 'temple-labs/angkorgit']
+            .map((fullName) => ({ fullName, cloneUrl: `https://github.com/${fullName}.git` })),
+          next: null,
+          skipped: 0,
+        }
+      : accountRepositories(account, cursor);
+  });
+  await page.getByText('克隆仓库', { exact: true }).first().click();
+  return page.getByRole('dialog', { name: '克隆仓库' });
+}
+
+test('clone from saved accounts keeps the selected account when another list finishes late', async ({ page }) => {
+  const dialog = await openCloneWithTwoAccounts(page);
+  await page.evaluate(async () => {
+    const { ipc } = await import('/src/core/ipc.ts');
+    const accountRepositories = ipc.accountRepositories;
+    const cloneRepository = ipc.cloneRepository;
+    const state = window as unknown as { finishPersonalList: () => void; cloneArgs?: unknown[] };
+    const personalListGate = new Promise<void>((resolve) => { state.finishPersonalList = resolve; });
+    ipc.accountRepositories = async (account) => {
+      if (account.username === 'demo-user') {
+        await personalListGate;
+      }
+      return accountRepositories(account);
+    };
+    ipc.cloneRepository = async (...args) => {
+      state.cloneArgs = args;
+      return cloneRepository(...args);
+    };
+  });
+  await dialog.getByRole('button', { name: '浏览已保存账户' }).click();
+  const account = dialog.getByRole('combobox', { name: '已保存账户' });
+  await account.click();
+  await page.getByRole('option', { name: 'demo-user（github.com）' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('正在加载仓库…');
+  await account.click();
+  await page.getByRole('option', { name: 'demo-work（github.com）' }).click();
+  const search = dialog.getByPlaceholder('搜索仓库…');
+  await search.fill('temple-labs/billing');
+  await expect(dialog.getByRole('option', { name: 'temple-labs/billing-service' })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { finishPersonalList: () => void }).finishPersonalList());
+  await expect(dialog.getByRole('listbox', { name: '仓库' }))
+    .toHaveText('temple-labs/billing-service');
+  await expect(dialog.getByRole('option', { name: 'demo/temple-ui' })).not.toBeVisible();
+  await search.press('Enter');
+  await expect(dialog.getByRole('textbox', { name: '仓库地址' }))
+    .toHaveValue('https://github.com/temple-labs/billing-service.git');
+  await expect(dialog.getByText('demo-work（github.com）', { exact: true }).filter({ visible: true })).toBeVisible();
+  await dialog.getByPlaceholder('目标文件夹').fill('/tmp/repos');
+  await dialog.getByPlaceholder('分支（可选）').fill('develop');
+  await dialog.getByRole('button', { name: '克隆', exact: true }).click();
+  await expect(page.getByText('仓库已克隆')).toBeVisible();
+  await expect(page.getByPlaceholder('搜索提交…')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { cloneArgs: unknown[] }).cloneArgs)).toEqual([
+    'https://github.com/temple-labs/billing-service.git',
+    '/tmp/repos/billing-service',
+    'develop',
+    { host: 'github.com', username: 'demo-work' },
+  ]);
+});
+
+test('clone from saved accounts can retry and editing the URL clears the picked account', async ({ page }) => {
+  const dialog = await openCloneWithTwoAccounts(page);
+  await page.evaluate(async () => {
+    const { ipc } = await import('/src/core/ipc.ts');
+    const accountRepositories = ipc.accountRepositories;
+    const cloneRepository = ipc.cloneRepository;
+    const state = window as unknown as { cloneListOffline: boolean; cloneArgs?: unknown[] };
+    state.cloneListOffline = true;
+    ipc.accountRepositories = async (account) => {
+      if (state.cloneListOffline) {
+        throw new Error('Could not reach GitHub. Check your connection and try again.');
+      }
+      return accountRepositories(account);
+    };
+    ipc.cloneRepository = async (...args) => {
+      state.cloneArgs = args;
+      return cloneRepository(...args);
+    };
+  });
+  const url = dialog.getByRole('textbox', { name: '仓库地址' });
+  await url.fill('git@github.com:demo/manual.git');
+  await dialog.getByRole('button', { name: '浏览已保存账户' }).click();
+  await dialog.getByRole('combobox', { name: '已保存账户' }).click();
+  await page.getByRole('option', { name: 'demo-work（github.com）' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Could not reach GitHub');
+  await expect(url).toHaveValue('git@github.com:demo/manual.git');
+  await page.evaluate(() => {
+    (window as unknown as { cloneListOffline: boolean }).cloneListOffline = false;
+  });
+  await dialog.getByRole('button', { name: '重试' }).click();
+  const search = dialog.getByPlaceholder('搜索仓库…');
+  await search.fill('no such repository');
+  await expect(dialog.getByText('没有匹配的仓库。')).toBeVisible();
+  await search.fill('angkorgit');
+  await dialog.getByRole('option', { name: 'temple-labs/angkorgit' }).click();
+  await expect(dialog.getByText('demo-work（github.com）', { exact: true }).filter({ visible: true })).toBeVisible();
+  await url.fill('git@github.com:demo/manual.git');
+  await expect(dialog.getByText('demo-work（github.com）', { exact: true }).filter({ visible: true })).toBeHidden();
+  await dialog.getByPlaceholder('目标文件夹').fill('/tmp/repos');
+  await url.press('Enter');
+  await expect(page.getByText('仓库已克隆')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { cloneArgs: unknown[] }).cloneArgs)).toEqual([
+    'git@github.com:demo/manual.git', '/tmp/repos/manual', null, null,
+  ]);
+});
+
+test('clone from saved accounts caches pages and keeps results when a later page fails', async ({ page }) => {
+  const dialog = await openCloneWithTwoAccounts(page);
+  await page.evaluate(async () => {
+    const { ipc } = await import('/src/core/ipc.ts');
+    const original = ipc.accountRepositories;
+    const state = window as unknown as { repositoryRequests: string[]; rateLimited: boolean };
+    state.repositoryRequests = [];
+    state.rateLimited = true;
+    ipc.accountRepositories = async (account, cursor) => {
+      state.repositoryRequests.push(`${account.username}:${cursor ? 'next' : 'first'}`);
+      if (account.username !== 'demo-work') return original(account, cursor);
+      if (cursor && state.rateLimited) throw new Error('GitHub rate limit (429).');
+      const repo = cursor ? 'temple-labs/second-page' : 'temple-labs/first-page';
+      return {
+        repositories: [{ fullName: repo, cloneUrl: `https://github.com/${repo}.git` }],
+        next: cursor ? null : { kind: 'github', url: 'https://api.github.com/user/repos?page=2' },
+        skipped: cursor ? 1 : 0,
+      };
+    };
+  });
+
+  const browse = dialog.getByRole('button', { name: '浏览已保存账户' });
+  const account = dialog.getByRole('combobox', { name: '已保存账户' });
+  const first = dialog.getByRole('option', { name: 'temple-labs/first-page' });
+  const requests = () => page.evaluate(() => (window as unknown as { repositoryRequests: string[] }).repositoryRequests);
+  await browse.click();
+  await account.click();
+  await page.getByRole('option', { name: 'demo-work（github.com）' }).click();
+  await expect(first).toBeVisible();
+  expect(await requests()).toEqual(['demo-work:first']);
+  await dialog.getByRole('button', { name: '加载更多' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('429');
+  await expect(first).toBeVisible();
+  await page.evaluate(() => { (window as unknown as { rateLimited: boolean }).rateLimited = false; });
+  await dialog.getByRole('button', { name: '重试' }).click();
+  await expect(dialog.getByRole('option', { name: 'temple-labs/second-page' })).toBeVisible();
+  await expect(dialog.getByText('有 1 个仓库的克隆地址无效。')).toBeVisible();
+
+  await account.click();
+  await page.getByRole('option', { name: 'demo-user（github.com）' }).click();
+  await expect(dialog.getByRole('option', { name: 'demo/temple-ui' })).toBeVisible();
+  await account.click();
+  await page.getByRole('option', { name: 'demo-work（github.com）' }).click();
+  await expect(first).toBeVisible();
+  await browse.click();
+  await browse.click();
+  await expect(first).toBeVisible();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await page.getByText('克隆仓库', { exact: true }).first().click();
+  await browse.click();
+  await account.click();
+  await page.getByRole('option', { name: 'demo-work（github.com）' }).click();
+  await expect(first).toBeVisible();
+  expect(await requests()).toEqual(['demo-work:first', 'demo-work:next', 'demo-work:next', 'demo-user:first']);
+});
+
+test('searching saved account repositories loads the remaining pages until the list is complete', async ({ page }) => {
+  const dialog = await openCloneWithTwoAccounts(page);
+  await page.evaluate(async () => {
+    const { ipc } = await import('/src/core/ipc.ts');
+    const original = ipc.accountRepositories;
+    const state = window as unknown as { pageRequests: number[]; releaseSecondPage: () => void };
+    state.pageRequests = [];
+    const secondPageGate = new Promise<void>((resolve) => { state.releaseSecondPage = resolve; });
+    ipc.accountRepositories = async (account, cursor) => {
+      if (account.username !== 'demo-work') return original(account, cursor);
+      const page = cursor?.kind === 'github' ? Number(new URL(cursor.url).searchParams.get('page')) : 1;
+      state.pageRequests.push(page);
+      if (page === 2) await secondPageGate;
+      const repo = ['temple-labs/recent-api', 'temple-labs/payments', 'temple-labs/old-archive'][page - 1]!;
+      return {
+        repositories: [{ fullName: repo, cloneUrl: `https://github.com/${repo}.git` }],
+        next: page < 3 ? { kind: 'github', url: `https://api.github.com/user/repos?page=${page + 1}` } : null,
+        skipped: 0,
+      };
+    };
+  });
+  const pageRequests = () => page.evaluate(() => (window as unknown as { pageRequests: number[] }).pageRequests);
+  await dialog.getByRole('button', { name: '浏览已保存账户' }).click();
+  await dialog.getByRole('combobox', { name: '已保存账户' }).click();
+  await page.getByRole('option', { name: 'demo-work（github.com）' }).click();
+  await expect(dialog.getByRole('option', { name: 'temple-labs/recent-api' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '加载更多' })).toBeVisible();
+  expect(await pageRequests()).toEqual([1]);
+
+  await dialog.evaluate((root) => {
+    const state = window as unknown as { statusRemovals: number; loadMoreShown: number; refreshEnabled: number };
+    state.statusRemovals = 0;
+    state.loadMoreShown = 0;
+    state.refreshEnabled = 0;
+    const isLoadMore = (node: Node) => node instanceof HTMLButtonElement && node.textContent?.trim() === '加载更多';
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes') {
+          const target = record.target as HTMLButtonElement;
+          if (target.textContent?.trim() === '刷新' && !target.disabled) state.refreshEnabled += 1;
+          continue;
+        }
+        for (const node of record.removedNodes) {
+          if (node instanceof Element && (node.matches('[role=status]') || node.querySelector('[role=status]'))) {
+            state.statusRemovals += 1;
+          }
+        }
+        for (const node of record.addedNodes) {
+          if (isLoadMore(node) || (node instanceof Element && [...node.querySelectorAll('button')].some(isLoadMore))) {
+            state.loadMoreShown += 1;
+          }
+        }
+      }
+    }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  });
+  const searchFlicker = () => page.evaluate(() => {
+    const { statusRemovals, loadMoreShown, refreshEnabled } =
+      window as unknown as { statusRemovals: number; loadMoreShown: number; refreshEnabled: number };
+    return { statusRemovals, loadMoreShown, refreshEnabled };
+  });
+  await dialog.getByPlaceholder('搜索仓库…').fill('archive');
+  await expect(dialog.getByRole('button', { name: '加载更多' })).toBeHidden();
+  await expect(dialog.getByRole('button', { name: '刷新' })).toBeDisabled();
+  await expect(dialog.getByText('正在搜索其余仓库…')).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText('正在搜索全部仓库，已加载 1 个…');
+  await page.evaluate(() => (window as unknown as { releaseSecondPage: () => void }).releaseSecondPage());
+  await expect(dialog.getByRole('option', { name: 'temple-labs/old-archive' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '加载更多' })).toBeHidden();
+  await expect(dialog.getByRole('status')).toHaveCount(0);
+  expect(await pageRequests()).toEqual([1, 2, 3]);
+  expect(await searchFlicker()).toEqual({ statusRemovals: 1, loadMoreShown: 0, refreshEnabled: 1 });
+  await dialog.getByPlaceholder('搜索仓库…').fill('');
+  await expect(dialog.getByRole('listbox', { name: '仓库' }))
+    .toHaveText('temple-labs/recent-apitemple-labs/paymentstemple-labs/old-archive');
+});
+
+test('Copy as diff copies the selected lines with their +, - and space prefixes', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => void ((window as unknown as { __copied: string }).__copied = text) },
+    });
+  });
+  await page.addInitScript(() => {
+    (window as unknown as { __kind: (row: HTMLElement) => string }).__kind = (row) => {
+      const pane = row.closest('[data-diff-pane]')!;
+      const bg = [...pane.querySelectorAll<HTMLElement>('[aria-hidden] > div')].find(
+        (el) => el.style.transform === row.style.transform,
+      );
+      const cls = bg?.className ?? '';
+      return cls.includes('bg-diff-add-row') ? '+' : cls.includes('bg-diff-del-row') ? '-' : ' ';
+    };
+  });
+  await page.goto('/');
+  await page.getByText('angkorgit', { exact: true }).first().click();
+  await page.getByText('palette-seed.sql').first().click();
+  await page.waitForSelector('[data-diff-layer] [data-diff-row]', { timeout: 10_000 });
+  await page.waitForTimeout(500);
+  const copied = () => page.evaluate(() => (window as unknown as { __copied: string }).__copied);
+
+  const firstChange = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-diff-layer] > [data-diff-row]')];
+    const changed = rows.find((row) => (window as unknown as { __kind: (row: HTMLElement) => string }).__kind(row) !== ' ');
+    return Number(changed!.dataset.diffRow);
+  });
+  const rowsText = await page.evaluate(
+    (first) =>
+      [first - 2, first - 1, first, first + 1, first + 2].map((index) => {
+        const row = document.querySelector<HTMLElement>(`[data-diff-layer] > [data-diff-row="${index}"]`)!;
+        const prefix = (window as unknown as { __kind: (row: HTMLElement) => string }).__kind(row);
+        return `${prefix}${row.textContent}`;
+      }),
+    firstChange,
+  );
+  const rowBox = async (index: number) =>
+    (await page.locator(`[data-diff-layer] > [data-diff-row="${index}"]`).boundingBox())!;
+  const start = await rowBox(firstChange - 2);
+  const end = await rowBox(firstChange + 2);
+  await page.mouse.move(start.x + 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 40, end.y + end.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await page.mouse.click(start.x + 20, start.y + start.height / 2 + start.height, { button: 'right' });
+  await page.getByRole('menuitem', { name: '复制为差异' }).click();
+  await expect(page.getByText('已复制为差异')).toBeVisible();
+  expect(await copied()).toBe(rowsText.join('\n'));
+  expect(rowsText.some((line) => /^[+-]/.test(line))).toBe(true);
+
+  await page.mouse.click(start.x + 20, start.y + start.height / 2);
+  await page.mouse.click(start.x + 20, start.y + start.height / 2, { button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '复制行' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '复制为差异' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: '并排 diff' }).click();
+  await page.waitForSelector('[data-diff-pane="new"] [data-diff-layer] [data-diff-row]');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('n');
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-diff-pane="new"] [data-diff-layer] > [data-diff-row]')].some(
+          (row) => (window as unknown as { __kind: (row: HTMLElement) => string }).__kind(row) === '+',
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.waitForTimeout(700);
+  const pair = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-diff-pane="new"] [data-diff-layer] > [data-diff-row]')];
+    const changed = rows.find((row) => (window as unknown as { __kind: (row: HTMLElement) => string }).__kind(row) === '+')!;
+    const index = Number(changed.dataset.diffRow);
+    const old = document.querySelector<HTMLElement>(`[data-diff-pane="old"] [data-diff-layer] > [data-diff-row="${index}"]`);
+    return { index, added: changed.textContent, removed: old && (window as unknown as { __kind: (row: HTMLElement) => string }).__kind(old) === '-' ? old.textContent : null };
+  });
+  const newRow = page.locator(`[data-diff-pane="new"] [data-diff-layer] > [data-diff-row="${pair.index}"]`);
+  const box = (await newRow.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await page.mouse.click(box.x + 20, box.y + box.height / 2, { button: 'right' });
+  await page.getByRole('menuitem', { name: '复制为差异' }).click();
+  expect(pair.removed).not.toBeNull();
+  expect(await copied()).toBe(`-${pair.removed}\n+${pair.added}`);
+});
+
 test('a diff selection keeps its lines after scrolling away and back', async ({ page }) => {
   await page.goto('/');
   await page.getByText('angkorgit', { exact: true }).first().click();
@@ -4406,6 +4789,36 @@ test('a squeezed same-name tab hint keeps a few letters instead of one', async (
   await page.setViewportSize({ width: 480, height: 900 });
   await expect(page.locator('[data-tab-overflow]')).toBeVisible();
   expect((await hint.boundingBox())!.width).toBeGreaterThanOrEqual(18);
+});
+
+test('a long same-name tab keeps its folder hint inside the tab', async ({ page }) => {
+  const name = 'feature-with-a-long-branch-name-for-testing';
+  const twins = [`/Users/demo/work/frontend/${name}`, `/Users/demo/work/backend/${name}`];
+  await page.addInitScript((twins) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem(
+      'angkorgit-ui',
+      JSON.stringify({ state: { repoTabs: [...twins, '/Users/demo/projects/angkorgit'], worktreeTabs: [] }, version: 0 }),
+    );
+  }, twins);
+  await page.goto('/');
+  await page.getByText('angkorgit', { exact: true }).first().click();
+  await expect(page.getByPlaceholder('搜索提交…')).toBeVisible({ timeout: 10_000 });
+  await page.locator(`[data-tab-path="${twins[1]}"]`).click();
+  for (const [path, folder] of [
+    [twins[0], 'frontend'],
+    [twins[1], 'backend'],
+  ]) {
+    const tab = page.locator(`[data-tab-path="${path}"]`);
+    const hint = tab.locator('[data-tab-hint]');
+    await expect(hint).toHaveText(folder);
+    const tabBox = (await tab.boundingBox())!;
+    const hintBox = (await hint.boundingBox())!;
+    expect(hintBox.x).toBeGreaterThanOrEqual(tabBox.x);
+    expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width);
+    expect(hintBox.width).toBeGreaterThanOrEqual(18);
+  }
 });
 
 test('switching between dark and light recolours every control in the same frame', async ({ page }) => {

@@ -318,7 +318,80 @@ rtk cargo test --locked \
 
 </details>
 
+### 本次上游 0.29.0 合并
+
+<details>
+<summary>上游 0.29.0：20 个冲突文件逐块解决，全套检查通过</summary>
+
+**基线**
+
+- 本地分支 `sync/upstream-0.29.0`，fork 基线 `7360fd2`（0.28.4）。
+- 上游审查范围 `5fbadc9`（0.28.0）→ `4fe8944`（0.29.0 后 6 个提交，共 10 个提交）。
+- 目标应用版本 `0.29.1`：上游提交 `2d2b422` 已占用 `v0.29.0` 标签，按不移动既有标签的规则升到 0.29.1。
+- 包名仍为 `angkorgit-zh`；依赖无变化，`bun.lock` 未改。
+
+**范围**
+
+工具链/版本、Rust 引擎与 forge 浏览、IPC 与提交图缓存、差异复制、克隆对话框、网站与文档、中文词典。
+
+**冲突处理（20 个文件、23 个块）**
+
+- 版本与清单：`package.json`、`apps/desktop/package.json`、`Cargo.toml`、`Cargo.lock`、`tauri.conf.json`、`site.ts` 统一 0.29.1，保留本 fork 名称与发布身份。
+- `core/remote.rs`：采用上游 `result` 闭包、子模块跳过与目录缺失检查结构，保留中文本地消息；账户拒绝消息保留中文。
+- `http.rs`：采纳上游 `link`/`next_page` 分页字段，保留中文错误。
+- `graph/store.ts`：保留本地 `activate`/`forget`/滚动位置快照，新增上游 `open(path)`——必要时先 `activate` 再 `reload`，`reload` 仍带 `refreshFind` 参数与滚动锚定；上游“迟到的 reload 不切换仓库”保护由 `reload` 开头的 `lastPath` 判断承担。
+- `ipc.ts`：采纳上游 `configGet(path, key, local)` 签名，演示用户名保留中文。
+- `WorkingCopyPanel.tsx`：采纳上游“缺少摘要”第三种提示状态，译为“填写提交摘要后即可提交”。
+- `DiffPanel.tsx`：同时保留本地返回箭头 `ArrowLeft` 与上游 `FileDiffIcon`；丢弃上游 `X`（本地已改为返回箭头，类型检查据此报未使用并已移除）。
+- `AccountsTab.tsx`：三条令牌范围提示合入上游 `read_api` / `read:workspace:bitbucket` 新要求，保持中文。
+- 网站：`site.ts` 保留 `transtone/angkorgit-zh` 地址与中文描述，吸收上游 `sponsor` 字段替代 `buyMeACoffee`；`Footer.astro`、`Questions.astro` 改为“GitHub 赞助”；`HeroGraph.astro` 仍用 `SITE.latestVersion`。
+- 文档：`CHANGELOG.md` 清理误合入 0.27.2 内的上游未发布英文块，新建中文 `0.29.1` 段并保留上游 `0.29.0` 英文段与链接；`docs/Roadmap.md` 保留中文列表、版本更新至 0.29.0 并补入“从已连接账户克隆”条目；`README.md` 保留中文构建步骤，丢弃插进代码块的上游安装命令。
+- e2e：`smoke.spec.ts` 采纳上游新增断言并把选择器改为中文界面（`填写提交摘要后即可提交`）。
+
+**功能清单逐项结论**
+
+- 完整保留：双向严格快进、远端标签状态与来源删除、项目切换快照与过期保护、提交时间列、紧凑样式与局部加载、Cravatar（现为 `www.n.cn` 头像源）、透明表格加载、AI 中文提示词与 `report.ts` 解析、Bun 工具链与中文发布渠道。
+- 上游新增并接入：`open(path)` 提交图入口与迟到 reload 保护（与本地快照并存）、从已连接账户浏览/搜索仓库（`AccountRepositoryPicker`、`forge_repositories.rs`、`packages/core/src/forge/repositories.ts`）、分组更新跳过子模块、差异“复制为差异”、同名标签页父目录提示修复、提交按钮摘要提示。
+- 未被覆盖的本地行为：提交图快照与滚动位置、返回箭头、单远端去前缀、标签远端状态，均在新结构中直接可用。
+
+**风控逐项结论（基线 0.29.0）**
+
+- RC-A01 保留：`apps/website/package.json` 四个 Astro 命令仍显式 `ASTRO_TELEMETRY_DISABLED=1`。
+- RC-B01–B06 保留：Cravatar 头像、中文更新端点与公钥（与 `zh-dict/updater-pubkey.txt` 一致）、后台获取与远端 Git、云/本地 AI 与 CLI、托管平台账号、PR 与 AI 审查。新增的账户仓库浏览沿用已保存的托管平台令牌，属 B05/B06 已有能力扩展，未新增限制。
+- RC-C01–C07 未新增：依赖无变化；新增网络入口只有托管平台仓库列表 API（`api.github.com`、`api.bitbucket.org`、自托管 `api/v3|v4`），无遥测、崩溃上报、注册/许可证/订阅、强制升级封锁、云端核心前置、完整应用内 PR Review 或插件加载器。
+
+**翻译**
+
+- `bun run localize --repo .` 替换 18 处（7 文件），二次执行为 1 处幂等修正；新增 40 条词典条目（`clone.accounts.*`、`clone.url.*`、`diff.copyAsDiff`、`diff.copiedAsDiff`、`commit.tooltip.summaryMissing`、`settings.token.*`、`forge.repositories.*`、`remote.groupUpdate.*`）。
+- 新增界面与错误文案汉化：仓库浏览空态/加载/分页/重试/无效克隆地址、克隆对话框“浏览已保存账户”与 URL 说明、账户令牌范围提示、forge 浏览错误、分组更新子模块跳过与目录缺失。
+- 多行 Rust 消息（`refused_account_message`）与跨行 JSX 说明（克隆对话框 `DialogDescription`）无法按行命中词典，保留人工维护并在源码中直接为中文。
+
+**验证**
+
+- `bun install --frozen-lockfile` 无变化（596 installs / 733 packages）。
+- `bun run typecheck` 四个工作区 0 错误；`bun run build` 全部工作区通过。
+- `bun run test` 51 文件 / 422 项通过（首轮 1 项失败：`forgeRepositories` 断言仍用英文错误，改中文后全绿）。
+- `bun run check:copy` 209 文件无中英混排；`bun run check:dict` 无错误（1530 条词条、251 条前缀重叠提示）；`bun run test:localize` 55 项通过。
+- `cargo fmt --check`、`cargo clippy --locked --all-targets -- -D warnings` 通过（含一处本地测试 `manual_contains` 修正）。
+- `cargo test --locked -j 1` 通过 352 项（106 lib + 219 git_engine + 7 + 9 + 10 + 1），0 失败。
+- Playwright 完整界面 190 项全部通过（首轮 4 项失败均因新用例沿用英文选择器：`Pull`、`Retry`、`Side-by-side diff`、`Copy as diff`，改中文选择器后无重试用例 4/4、全套 190/190 通过）。
+
+**限制与当轮状态**
+
+- `cargo test` 首次链接因 Windows 页面文件不足（os error 1455）失败，改用 `-j 1` 通过；`OPENSSL_SRC_PERL=D:\bin\perl\perl\bin\perl.exe` 提供完整 Perl。
+- `docs/local-customizations/FEATURES.md` 基线更新为 0.29.0，风控审计基线更新为 `4fe8944`。
+- 合并提交在本轮完成后创建；推送、打标签与发布未执行。
+
+</details>
+
 ### 合并与验证记录
+
+<details>
+<summary>0.29.x 上游同步摘要：见“本次上游 0.29.0 合并”</summary>
+
+上游 `5fbadc9` → `4fe8944`，fork 基线 `7360fd2`，目标版本 `0.29.1`。20 个冲突文件逐块解决；类型检查、构建、422 项单测、352 项 Rust 测试、190 项界面测试均通过。明细见上方[历史记录中的本轮合并](#本次上游-0290-合并)。
+
+</details>
 
 <details>
 <summary>0.27.0 发布测试修复：Ctrl+F、远端弹窗与失败产物保存</summary>

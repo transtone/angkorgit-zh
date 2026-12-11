@@ -1572,7 +1572,9 @@ export function WorkingCopyPanel() {
                 <span className="flex items-center gap-1">
                   {allStaged.length === 0 && !amend && repo?.state !== 'merge'
                     ? '暂存文件后即可提交'
-                    : '提交'}{' '}
+                    : !summary.trim() && !amend
+                      ? '填写提交摘要后即可提交'
+                      : '提交'}{' '}
                   <Kbd>{modKey()}</Kbd>
                   <Kbd>⏎</Kbd>
                 </span>

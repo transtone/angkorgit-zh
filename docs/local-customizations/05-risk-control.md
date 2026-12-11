@@ -2,7 +2,7 @@
 
 归属：功能补强 → 风控。总清单见 [FEATURES](FEATURES.md)，恢复原则见 [GUIDANCE](GUIDANCE.md)，执行顺序见 [WORKFLOW](WORKFLOW.md)。
 
-上游审计基线：`7afb6b61df84ccca07a9cfa0a94354466402af84`（v0.27.0）。结论来自该提交源码和依赖核查，不能自动沿用为后续版本的结论。
+上游审计基线：`4fe8944b6c922b0537fa2a69a9af4d5cc8e90de0`（v0.29.0）。结论来自该提交源码和依赖核查，不能自动沿用为后续版本的结论。逐轮结论记录在 [README 的合并与验证记录](README.md#合并与验证记录)。
 
 ## 分类定义
 

@@ -9,6 +9,7 @@ mod editors;
 mod error;
 mod fonts;
 mod forge;
+mod forge_repositories;
 mod http;
 mod proc;
 mod state;
@@ -18,6 +19,7 @@ mod watcher;
 pub mod test_api {
     #[cfg(unix)]
     pub use crate::ai_cli::background_process_signals_available;
+    pub use crate::core::accounts::{self, AccountRef};
     pub use crate::core::blame::blame_file;
     pub use crate::core::branch::{
         can_fast_forward, checkout_branch, checkout_detached, cherry_pick, cherry_pick_many,
@@ -54,6 +56,7 @@ pub mod test_api {
         push_tag, ref_status as remote_ref_status, stale_refs as remote_stale_refs,
         tag_delete_sources, RemoteRefStatus, RemoteTagStatus, TagSyncStatus,
     };
+    pub use crate::core::repo::get_local_config;
     pub use crate::core::repo::{
         cleanup_state, discover, info as repo_info, init, ref_fingerprint, set_config, status,
     };
@@ -256,6 +259,7 @@ pub fn run() {
             commands::ssh_public_key,
             commands::ssh_key_generate,
             commands::account_list,
+            commands::account_forge_request,
             commands::account_add,
             commands::account_remove,
             commands::account_set_default,

@@ -6,9 +6,9 @@
 
 ## 二、功能清单
 
-功能基线：**0.27.7**。
+功能基线：**0.29.0**。
 
-风控中“未发现”的结论基于上游 `7afb6b6`，后续版本需要重新审查。
+风控中“未发现”的结论基于上游 `4fe8944`（0.29.0），后续版本需要重新审查。
 
 阅读方式：按功能组查看状态与行为，恢复实现时进入对应维护文档。分支标签、tag、引用浮层与快进菜单统一归入“分支与标签交互优化”。
 
@@ -167,6 +167,17 @@
 
 合并后重点核对 `GraphRow.tsx` 日期列、`CommitDetails.tsx` 头部、`FileHistoryPanel.tsx` 与 `tests/unit/graphRowDate.test.ts`：行内时间必须与 `core/history.rs` 的 `Sort::TOPOLOGICAL | Sort::TIME` 同源。
 
+#### 克隆与仓库浏览（上游能力）
+
+状态：上游 0.29.0 已实现，直接保留。
+记录更新：2026-12-11。
+
+- 克隆对话框可从已连接的 GitHub、GitLab 与 Bitbucket Cloud 账户浏览并搜索全部仓库，最近活跃的仓库排在前面。
+- 使用已保存令牌的只读查询，属于已允许的托管平台账号能力，不新增限制或联网开关。
+- 仓库列表请求使用 `packages/core/src/forge/repositories.ts` 与 `apps/desktop/src-tauri/src/forge_repositories.rs`，界面在 `AccountRepositoryPicker.tsx`。
+
+合并后重点核对 `CloneDialog.tsx` 的“浏览已保存账户”入口、`AccountsTab.tsx` 的令牌范围提示（`read_api`、`read:workspace:bitbucket`）、`i18n` 词典中的 `clone.accounts.*` 条目，以及 e2e `clone from saved accounts` 三组用例。
+
 ### 4. 隐私安全增强与风控分类
 
 维护入口：[05 风控](05-risk-control.md)。
@@ -202,7 +213,7 @@
 
 #### C. 项目中未发现，合并上游时监控
 
-状态：基线 `7afb6b6` 中未发现以下能力。
+状态：基线 `4fe8944`（0.29.0）中未发现以下能力。
 
 **发现后必须禁用**
 

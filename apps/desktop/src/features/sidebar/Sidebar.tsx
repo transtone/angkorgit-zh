@@ -573,7 +573,7 @@ export function Sidebar() {
     if (!branchMenuSource || !headLabel || headLabel === branchMenuSource) return;
     let cancelled = false;
     if (!currentBranch) {
-      // detached HEAD：只能把落后的本地分支快进到 HEAD。
+      // 游离的 HEAD：只能把落后的本地分支快进到 HEAD。
       if (branchMenu?.branch.isRemote) return;
       void ipc
         .mergeCanFastForward(path, branchMenuSource, 'HEAD')

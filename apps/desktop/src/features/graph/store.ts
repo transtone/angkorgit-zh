@@ -48,6 +48,7 @@ interface GraphState {
   setScrollTop: (scrollTop: number) => void;
   setScrollLeft: (scrollLeft: number) => void;
 
+  open: (path: string) => Promise<void>;
   reload: (path: string, refreshFind?: boolean) => Promise<void>;
   loadMore: (path: string) => Promise<void>;
   setFilters: (path: string, filters: Partial<GraphFilters>) => void;
@@ -186,6 +187,11 @@ export const useGraph = create<GraphState>((set, get) => {
       const snapshot = snapshots.get(path) ?? emptySnapshot();
       snapshots.delete(path);
       set({ ...snapshot, lastPath: path, loading: false });
+    },
+
+    open: async (path) => {
+      if (get().lastPath !== path) get().activate(path);
+      await get().reload(path, false);
     },
 
     forget: (path) => {

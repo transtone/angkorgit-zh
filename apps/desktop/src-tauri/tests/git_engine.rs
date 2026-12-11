@@ -56,6 +56,155 @@ impl Drop for TempRepo {
     }
 }
 
+#[test]
+fn local_account_binding_reads_ignore_included_config() {
+    let repo = TempRepo::new();
+    let included = repo.dir.join("accounts.gitconfig");
+    let mut config = git2::Config::open(&included).unwrap();
+    config
+        .set_str("angkorgit.accounts", "github.com=included")
+        .unwrap();
+    core::set_config(
+        Some(repo.path()),
+        "include.path",
+        included.to_str().unwrap(),
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        core::get_local_config(repo.path(), "angkorgit.accounts").unwrap(),
+        None
+    );
+    core::set_config(
+        Some(repo.path()),
+        "angkorgit.accounts",
+        "github.com=direct",
+        false,
+    )
+    .unwrap();
+    assert_eq!(
+        core::get_local_config(repo.path(), "angkorgit.accounts")
+            .unwrap()
+            .as_deref(),
+        Some("github.com=direct")
+    );
+    assert_eq!(
+        git2::Config::open(&included)
+            .unwrap()
+            .get_string("angkorgit.accounts")
+            .unwrap(),
+        "github.com=included"
+    );
+}
+
+#[test]
+fn saved_account_clone_looks_up_the_exact_keychain_entry_and_writes_a_local_binding() {
+    const CHILD: &str = "ANGKORGIT_TEST_SAVED_ACCOUNT_CLONE";
+    if std::env::var_os(CHILD).is_none() {
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "saved_account_clone_looks_up_the_exact_keychain_entry_and_writes_a_local_binding",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+
+    struct CloneKeychain;
+    impl keyring::credential::CredentialBuilderApi for CloneKeychain {
+        fn build(
+            &self,
+            _: Option<&str>,
+            service: &str,
+            user: &str,
+        ) -> keyring::Result<Box<keyring::Credential>> {
+            use keyring::credential::CredentialApi;
+            assert_eq!(service, "AngKorGit");
+            assert_eq!(user, "acct:git.example.test:personal");
+            let entry = keyring::mock::MockCredential::default();
+            entry.set_password("test-token")?;
+            Ok(Box::new(entry))
+        }
+
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+    }
+    keyring::set_default_credential_builder(Box::new(CloneKeychain));
+    let settings = tempfile::tempdir().unwrap();
+    core::accounts::CONFIG_DIR
+        .set(settings.path().to_path_buf())
+        .unwrap();
+    std::fs::write(settings.path().join("accounts.json"), serde_json::to_vec(&serde_json::json!([
+        { "host": "git.example.test", "username": "work", "provider": "gitlab-self", "isDefault": true },
+        { "host": "git.example.test", "username": "personal", "provider": "gitlab-self" }
+    ])).unwrap()).unwrap();
+
+    unsafe {
+        git2::opts::set_search_path(git2::ConfigLevel::Global, settings.path()).unwrap();
+    }
+    let source = TempRepo::new();
+    source.write("tracked.txt", "saved clone");
+    commit_all(&source, "source commit");
+    let source_url = reqwest::Url::from_file_path(&source.dir).unwrap();
+    let url = "https://git.example.test/group/project.git";
+    let mut global = git2::Config::open(&settings.path().join(".gitconfig")).unwrap();
+    global
+        .set_str(&format!("url.{source_url}.insteadOf"), url)
+        .unwrap();
+    global
+        .set_str("angkorgit.accounts", "unrelated.example.test=global")
+        .unwrap();
+    assert_eq!(
+        core::get_local_config(source.path(), "angkorgit.accounts").unwrap(),
+        None
+    );
+
+    let selected = core::AccountRef {
+        host: "git.example.test".into(),
+        username: "personal".into(),
+    };
+    let target = settings.path().join("clone");
+    let into = target.to_str().unwrap();
+    let invalid = core::post_hooks::clone(
+        "https://elsewhere.test/group/project.git",
+        into,
+        None,
+        Some(&selected),
+        |_| {},
+        true,
+    );
+    assert!(matches!(invalid, Err(error) if error.to_string().contains("does not match")));
+    assert!(!target.exists());
+
+    core::post_hooks::clone(url, into, None, Some(&selected), |_| {}, true).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(target.join("tracked.txt")).unwrap(),
+        "saved clone"
+    );
+    assert_eq!(
+        core::get_local_config(into, "remote.origin.url")
+            .unwrap()
+            .as_deref(),
+        Some(url)
+    );
+    assert_eq!(
+        core::get_local_config(into, "angkorgit.accounts")
+            .unwrap()
+            .as_deref(),
+        Some("git.example.test=personal")
+    );
+}
+
 fn commit_all(repo: &TempRepo, message: &str) -> String {
     core::stage_all(repo.path()).unwrap();
     core::commit(repo.path(), message, false).unwrap().oid
@@ -5172,6 +5321,184 @@ fn pull_moves_a_submodule_that_was_at_the_recorded_commit() {
         "",
         "git status agrees the submodule is at the recorded commit"
     );
+}
+
+#[test]
+fn group_pull_skips_initialized_submodule_targets_while_fetch_still_fetches_them() {
+    let fx = SubmoduleFixture::new();
+    let sub = fx.local_sub();
+    let alias = fx.local.dir.join("deps/Lib");
+    #[cfg(unix)]
+    if !alias.is_dir() {
+        std::os::unix::fs::symlink("lib", &alias).unwrap();
+    }
+    core::set_config(Some(fx.local.path()), "core.ignorecase", "false", false).unwrap();
+    git_in(
+        &sub,
+        &[
+            "checkout",
+            "-qb",
+            "group-target",
+            "--track",
+            "origin/master",
+        ],
+    );
+    assert_eq!(git_in(&sub, &["rev-parse", "@{upstream}"]), fx.first);
+    assert_eq!(rev(&fx._library, "HEAD"), fx.second);
+
+    for target in [&sub, &alias].into_iter().filter(|target| target.is_dir()) {
+        for skip_hooks in [false, true] {
+            let control = core::GroupUpdateControl::skipping_hooks(skip_hooks);
+            let result =
+                core::group_update_controlled(target.to_str().unwrap(), true, &control).unwrap();
+            assert_eq!(result.status, "skipped", "{}", target.display());
+            assert_eq!(result.message, "子模块不在批量操作中单独更新。");
+            assert!(result.changes.is_empty());
+            assert_eq!(git_in(&sub, &["rev-parse", "HEAD"]), fx.first);
+            assert_eq!(git_in(&sub, &["rev-parse", "@{upstream}"]), fx.first);
+        }
+    }
+    let fetched = core::group_update(sub.to_str().unwrap(), false).unwrap();
+    assert_eq!(fetched.status, "ok", "{}", fetched.message);
+    assert_eq!(git_in(&sub, &["rev-parse", "HEAD"]), fx.first);
+    assert_eq!(git_in(&sub, &["rev-parse", "@{upstream}"]), fx.second);
+    #[cfg(target_os = "linux")]
+    {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+
+        let raw = b"deps/lib-\xff";
+        let renamed = fx.local.dir.join(OsStr::from_bytes(raw));
+        std::fs::rename(&sub, &renamed).unwrap();
+        let alias = fx.local.dir.join("deps/raw-alias");
+        std::os::unix::fs::symlink(&renamed, &alias).unwrap();
+        let parent = git2::Repository::open(fx.local.path()).unwrap();
+        let mut index = parent.index().unwrap();
+        let mut entry = index.get_path(Path::new("deps/lib"), 0).unwrap();
+        index.remove_path(Path::new("deps/lib")).unwrap();
+        entry.path = raw.to_vec();
+        index.add(&entry).unwrap();
+        index.write().unwrap();
+
+        let declaration = [b"[submodule \"library\"]\npath = ".as_slice(), raw, b"\n"].concat();
+        std::fs::write(fx.local.dir.join(".gitmodules"), declaration).unwrap();
+        let result = core::group_update(alias.to_str().unwrap(), true).unwrap();
+        assert_eq!(result.status, "skipped");
+        assert!(result.message.starts_with("子模块"));
+    }
+}
+
+#[test]
+fn group_pull_skips_uninitialized_submodule_targets_with_or_without_a_folder() {
+    let fx = SubmoduleFixture::new();
+    let sub = fx.local_sub();
+    git_in(
+        &fx.local.dir,
+        &["submodule", "deinit", "-f", "--", "deps/lib"],
+    );
+    assert!(sub.is_dir());
+    assert!(!sub.join(".git").exists());
+    let result = core::group_update(sub.to_str().unwrap(), true).unwrap();
+    assert_eq!(result.status, "skipped");
+    assert!(result.message.starts_with("子模块"));
+
+    std::fs::remove_dir_all(sub.parent().unwrap()).unwrap();
+    let result = core::group_update(sub.to_str().unwrap(), true).unwrap();
+    assert_eq!(result.status, "skipped");
+    assert!(result.message.starts_with("子模块"));
+    assert!(!sub.exists());
+
+    let parent = git2::Repository::open(fx.local.path()).unwrap();
+    std::fs::write(parent.path().join("index"), b"invalid index").unwrap();
+    let error = core::group_update(sub.to_str().unwrap(), true)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("Could not read the submodule index"),
+        "{error}"
+    );
+}
+
+#[test]
+fn group_update_keeps_independent_nested_repositories_eligible() {
+    let fx = SubmoduleFixture::new();
+    let target = if fx.local.dir.join("deps/Lib").exists() {
+        "deps/independent"
+    } else {
+        core::set_config(Some(fx.local.path()), "core.ignorecase", "true", false).unwrap();
+        "deps/Lib"
+    };
+    let nested = fx.local.dir.join(target);
+    git_in(
+        &fx.local.dir,
+        &["clone", "-qb", "master", fx._library.path(), target],
+    );
+    fx._library.write("lib.txt", "three\n");
+    let new = commit_all(&fx._library, "lib three");
+    let path = nested.to_str().unwrap();
+
+    let fetched = core::group_update(path, false).unwrap();
+    assert_eq!(fetched.status, "ok", "{}", fetched.message);
+    assert_eq!(git_in(&nested, &["rev-parse", "HEAD"]), fx.second);
+    assert_eq!(git_in(&nested, &["rev-parse", "origin/master"]), new);
+
+    let pulled = core::group_update(path, true).unwrap();
+    assert_eq!(pulled.status, "ok", "{}", pulled.message);
+    assert_eq!(git_in(&nested, &["rev-parse", "HEAD"]), new);
+
+    core::set_config(Some(fx.local.path()), "core.ignorecase", "false", false).unwrap();
+    git_in(&fx.local.dir, &["add", "--", target]);
+    assert!(git_in(&fx.local.dir, &["ls-files", "--stage", "--", target]).starts_with("160000 "));
+    fx._library.write("lib.txt", "four\n");
+    let newest = commit_all(&fx._library, "lib four");
+
+    let fetched = core::group_update(path, false).unwrap();
+    assert_eq!(fetched.status, "ok", "{}", fetched.message);
+    assert_eq!(git_in(&nested, &["rev-parse", "origin/master"]), newest);
+
+    let parent = git2::Repository::open(fx.local.path()).unwrap();
+    std::fs::write(parent.path().join("index"), b"invalid index").unwrap();
+    let pulled = core::group_update(path, true).unwrap();
+    assert_eq!(pulled.status, "ok", "{}", pulled.message);
+    assert_eq!(git_in(&nested, &["rev-parse", "HEAD"]), newest);
+}
+
+#[test]
+fn group_update_treats_an_unreadable_gitmodules_as_no_submodules() {
+    let fx = SubmoduleFixture::new();
+    let nested = fx.local.dir.join("deps/independent");
+    git_in(
+        &fx.local.dir,
+        &[
+            "clone",
+            "-qb",
+            "master",
+            fx._library.path(),
+            "deps/independent",
+        ],
+    );
+    let path = nested.to_str().unwrap();
+    let gitmodules = fx.local.dir.join(".gitmodules");
+    let mut expected = fx.second.clone();
+    for (round, broken) in ["unparseable", "unreadable"].into_iter().enumerate() {
+        if broken == "unparseable" {
+            std::fs::write(&gitmodules, "[submodule \"library\"\npath = deps/lib\n").unwrap();
+        } else {
+            std::fs::remove_file(&gitmodules).unwrap();
+            std::fs::create_dir(&gitmodules).unwrap();
+        }
+        fx._library.write("lib.txt", &format!("round {round}\n"));
+        let new = commit_all(&fx._library, &format!("lib round {round}"));
+
+        let fetched = core::group_update(path, false).unwrap();
+        assert_eq!(fetched.status, "ok", "{broken}: {}", fetched.message);
+        assert_eq!(git_in(&nested, &["rev-parse", "HEAD"]), expected);
+        assert_eq!(git_in(&nested, &["rev-parse", "origin/master"]), new);
+
+        let pulled = core::group_update(path, true).unwrap();
+        assert_eq!(pulled.status, "ok", "{broken}: {}", pulled.message);
+        assert_eq!(git_in(&nested, &["rev-parse", "HEAD"]), new);
+        expected = new;
+    }
 }
 
 #[test]

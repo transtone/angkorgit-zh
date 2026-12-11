@@ -78,7 +78,7 @@ const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
     defaultHost: 'gitlab.com',
     hostEditable: false,
     tokenPage: () => 'https://gitlab.com/-/user_settings/personal_access_tokens',
-    tokenHint: '具有“read_repository” + “write_repository”权限范围的个人访问令牌',
+    tokenHint: '具有“read_repository” + “write_repository”权限范围的个人访问令牌；浏览仓库还需 read_api',
     usernameHint: '用户名（从令牌中检测到）',
   },
   'gitlab-self': {
@@ -86,7 +86,7 @@ const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
     defaultHost: '',
     hostEditable: true,
     tokenPage: (host) => (host ? `http://${host}/-/user_settings/personal_access_tokens` : null),
-    tokenHint: '具有“read_repository” + “write_repository”权限范围的个人访问令牌',
+    tokenHint: '具有“read_repository” + “write_repository”权限范围的个人访问令牌；“浏览仓库”使用 HTTPS 并需要 read_api。',
     usernameHint: '用户名（从令牌中检测到）',
   },
   bitbucket: {
@@ -94,7 +94,7 @@ const PROVIDERS: Record<ProviderKind, ProviderPreset> = {
     defaultHost: 'bitbucket.org',
     hostEditable: false,
     tokenPage: () => 'https://id.atlassian.com/manage-profile/security/api-tokens',
-    tokenHint: '具有 read:repository:bitbucket + write:repository:bitbucket 权限范围的 API 令牌',
+    tokenHint: '具有 read:repository:bitbucket + write:repository:bitbucket 权限范围的 API 令牌；浏览仓库还需 read:workspace:bitbucket。',
     usernameHint: 'Atlassian 账户邮箱（已检测到你的 Bitbucket 用户名）',
   },
   other: {

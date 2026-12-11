@@ -78,7 +78,7 @@ fn remote_head_is_not_rendered_as_a_ref() {
         "origin/HEAD 不应作为引用出现：{refs:?}"
     );
     assert!(
-        refs.iter().any(|name| *name == "origin/main"),
+        refs.contains(&"origin/main"),
         "远端跟踪分支仍需显示：{refs:?}"
     );
     assert!(

@@ -4,6 +4,24 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本遵循
 [语义化版本](https://semver.org/)。
 
+## [0.29.1] — 2026-12-11
+
+### 新增
+
+- 差异复制为补丁：在差异中选择若干行，右键选择“复制为差异”，复制的内容带上 `+`、`-` 与空格前缀，可直接粘贴到聊天或评审注释中；并排视图会同时复制所选行的两侧内容（#99）。
+- 从已连接账户克隆：克隆对话框列出已连接账户中的仓库，可直接挑选而不用粘贴 URL；GitHub 与 GitLab 最近活跃的仓库排在前，搜索覆盖全部仓库而不只是已加载的页面（#47）。
+
+### 修复
+
+- 拉取、推送或获取在切换标签页后完成时，会把前一个仓库的提交图加载到当前仓库下，点击提交报“对象不存在”；提交图现在始终跟随当前标签页。
+- 两个同名长标签页的父目录提示会压到下一个标签上，活动标签还会丢失关闭按钮；提示现在收在自身标签内（#94）。
+- 提交按钮的提示在只缺摘要时显示“填写提交摘要后即可提交”，而不是在禁用按钮上只显示“提交”（#92）。
+- “拉取全部”不再把子模块当作独立仓库拉取；子模块行显示为跳过，拉取其父仓库仍会把它移到父仓库记录的提交，获取全部行为不变。
+
+### 同步
+
+- 合并上游 0.29.0：克隆账户浏览、子模块跳过与提交图迟回写修复进入中文版；版本按不移动既有 `v0.29.0` 标签的规则升为 0.29.1。
+
 ## [0.28.4] — 2026-12-01
 
 ### 修复
@@ -2063,7 +2081,9 @@ The first release. 🏛️
 - AI assistant with pluggable providers (OpenAI, Anthropic, Gemini, Ollama,
   LM Studio): commit messages, diff/conflict explanations, PR descriptions, reviews
 
-[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.28.4...HEAD
+[Unreleased]: https://github.com/cheat2001/angkorgit/compare/v0.29.1...HEAD
+[0.29.1]: https://github.com/cheat2001/angkorgit/compare/v0.29.0...v0.29.1
+[0.29.0]: https://github.com/cheat2001/angkorgit/compare/v0.28.0...v0.29.0
 [0.28.4]: https://github.com/cheat2001/angkorgit/compare/v0.28.3...v0.28.4
 [0.28.3]: https://github.com/cheat2001/angkorgit/compare/v0.28.2...v0.28.3
 [0.28.2]: https://github.com/cheat2001/angkorgit/compare/v0.28.1...v0.28.2
